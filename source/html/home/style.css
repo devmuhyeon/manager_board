@@ -1,6 +1,16 @@
-html[data-workplace-theme][data-style] .briefing-posts .home-board-row{display:grid;grid-template-columns:auto minmax(0,1fr) 80px 88px;align-items:center;gap:16px;padding:12px 0;min-width:0;overflow:hidden}
-html[data-workplace-theme][data-style] .home-board-row .origin-label{white-space:nowrap}
+html[data-workplace-theme][data-style] .briefing-posts .home-board-row{display:grid;grid-template-columns:64px minmax(0,1fr) 80px 88px;align-items:center;gap:16px;padding:12px 0;min-width:0;overflow:hidden}
+html[data-workplace-theme][data-style] .home-board-row .origin-label{box-sizing:border-box;width:64px;text-align:center;white-space:nowrap}
 html[data-workplace-theme][data-style] .home-board-row h3{min-width:0;margin:0;padding:0;border:0;font-size:14px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-workplace-theme][data-style] .home-board-row .home-board-author{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
 html[data-workplace-theme][data-style] .home-board-row .home-board-date{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
-@media(max-width:600px){html[data-workplace-theme][data-style] .briefing-posts .home-board-row{grid-template-columns:auto minmax(0,1fr) 48px 72px;gap:8px}html[data-workplace-theme][data-style] .home-board-row .home-board-date{font-size:11px}}
+@media(max-width:600px){html[data-workplace-theme][data-style] .briefing-posts .home-board-row{grid-template-columns:64px minmax(0,1fr) 48px 72px;gap:8px}html[data-workplace-theme][data-style] .home-board-row .home-board-date{font-size:11px}}
+html[data-workplace-theme][data-style] .briefing-panels [data-home-section="progress"] .home-progress-scroll{height:100%;max-height:240px;overflow:auto;border:0;border-radius:0;scrollbar-width:thin}
+.home-progress-table{width:100%;min-width:720px;table-layout:fixed;border-collapse:collapse;font-size:13px;text-align:left}
+.home-progress-table th{position:sticky;top:0;z-index:1;background:#f7f8fa;color:var(--muted);height:44px;border-bottom:1px solid var(--border);font-size:12px;font-weight:500}
+.home-progress-table :is(th,td){padding:12px 24px;border-radius:0;text-align:left}
+.home-progress-table td{height:64px;box-sizing:border-box;vertical-align:middle;border-bottom:1px solid var(--border);line-height:1.5}
+.home-progress-table th:nth-child(1){width:36%}.home-progress-table th:nth-child(2){width:20%}.home-progress-table th:nth-child(3){width:20%}.home-progress-table th:nth-child(4){width:12%}.home-progress-table th:nth-child(5){width:12%}
+.home-progress-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.home-progress-table small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.home-progress-status{font-size:12px;color:var(--muted);white-space:nowrap}
+.home-progress-table time{white-space:nowrap;font-size:12px}.home-progress-table .is-overdue{color:var(--danger)}

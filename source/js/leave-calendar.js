@@ -3,7 +3,7 @@
  const CalendarData=typeof module!=='undefined'?require('./calendar-data.js'):root.BoardCalendarData;
  function week(date){
   const first=new Date(date+'T00:00:00Z');
-  first.setUTCDate(first.getUTCDate()-(first.getUTCDay()+6)%7);
+  first.setUTCDate(first.getUTCDate()-first.getUTCDay());
   return Array.from({length:7},(_,index)=>{
    const day=new Date(first);day.setUTCDate(day.getUTCDate()+index);return day.toISOString().slice(0,10);
   });
@@ -11,9 +11,9 @@
  function weekOverview({rows,date,selected,today,esc,button}){
   return '<div class="leave-week-scroll"><div class="leave-week-overview" role="group" aria-label="주간 휴가 현황">'+week(date).map((day,index)=>{
    const count=new Set(rows.filter(leave=>leave.start<=day&&leave.end>=day).map(leave=>leave.owner)).size;
-   return button('leaveDay','<span class="leave-week-date '+CalendarData.tone(day)+'"><strong>'+Number(day.slice(-2))+'</strong>'+['월','화','수','목','금','토','일'][index]+'</span>'+
+   return button('leaveDay','<span class="leave-week-date '+CalendarData.tone(day)+'"><strong>'+Number(day.slice(-2))+'</strong>'+['일','월','화','수','목','금','토'][index]+'</span>'+
     (count?'<span class="leave-week-count"><span>휴가자</span><strong>'+count+'명</strong></span>':''),
-    'leave-week-day'+(selected===day?' selected':'')+(index>4?' weekend':'')+(day===today?' today':''),
+    'leave-week-day'+(selected===day?' selected':'')+((index===0||index===6)?' weekend':'')+(day===today?' today':''),
     'data-date="'+day+'" aria-pressed="'+(selected===day)+'" aria-label="'+esc(day)+' 휴가 '+count+'명"');
   }).join('')+'</div></div>';
  }
@@ -34,7 +34,7 @@
     days.map(()=>'<span></span>').join('')+'</div>'+dates+summaries+'</div>';
   }).join('');
   return '<div class="leave-calendar-scroll"><div class="leave-calendar" aria-label="'+esc(month)+' 휴가 달력">'+
-   '<div class="leave-calendar-weekdays">'+['월','화','수','목','금','토','일'].map((day,index)=>'<span class="'+(index===6?'date-holiday':index===5?'date-saturday':'date-weekday')+'">'+day+'</span>').join('')+'</div>'+weeks+'</div></div>';
+   '<div class="leave-calendar-weekdays">'+['일','월','화','수','목','금','토'].map((day,index)=>'<span class="'+(index===0?'date-holiday':index===6?'date-saturday':'date-weekday')+'">'+day+'</span>').join('')+'</div>'+weeks+'</div></div>';
  }
  const api={render,week,weekOverview};
  if(typeof module!=='undefined')module.exports=api;else root.BoardLeaveCalendar=api;

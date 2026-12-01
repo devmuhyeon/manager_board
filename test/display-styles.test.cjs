@@ -25,8 +25,8 @@ test('팀 브리핑은 전체공지와 본인 팀 게시글만 출력하고 데�
  assert.match(S.home({...args,state:{...state,teamPosts:[]}}),/empty-hint/);
 });
 test('칸반과 주간 타임라인은 실제 과업을 출력하며 상태와 날짜의 누락·주 경계를 처리한다',()=>{
- const rows=[{id:'a',title:'주 시작',status:'진행중',due:'2026-12-28',assignees:['담당자']},{id:'b',title:'다음 연도',status:'완료',due:'2027-01-03',assignees:[]},{id:'c',title:'다음 주',status:'보류',due:'2027-01-04',assignees:[]}];
+ const rows=[{id:'a',title:'주 시작',status:'진행중',due:'2026-12-27',assignees:['담당자']},{id:'b',title:'다음 연도',status:'완료',due:'2027-01-02',assignees:[]},{id:'c',title:'다음 주',status:'보류',due:'2027-01-03',assignees:[]}];
  const args={state:{projects:rows},C:{...C,effective:p=>p,today:()=> '2027-01-01'},esc,button,badge};
  const board=S.home({...args,style:'kanban'});for(const p of rows)assert.ok(board.includes(p.title));assert.equal((board.match(/class="kanban-lane"/g)||[]).length,6);
- const timeline=S.home({...args,style:'timeline'});assert.match(timeline,/주 시작/);assert.match(timeline,/다음 연도/);assert.ok(!timeline.includes('다음 주'));assert.match(timeline,/2026-12-28 — 2027-01-03/);assert.match(timeline,/is-today/);
+ const timeline=S.home({...args,style:'timeline'});assert.match(timeline,/주 시작/);assert.match(timeline,/다음 연도/);assert.ok(!timeline.includes('다음 주'));assert.match(timeline,/2026-12-27 — 2027-01-02/);assert.match(timeline,/is-today/);
 });
