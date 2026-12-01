@@ -70,7 +70,7 @@
   let disconnectedSamples;
   function disconnectedWorkflowRows(){
     if(demoSession||sourceHandle||state.projects.some(project=>project.raw)||typeof BoardPreviewData==='undefined')return [];
-    disconnectedSamples??=BoardPreviewData.workflowSamples(C).map(project=>({...project,readOnlySample:true}));
+    disconnectedSamples??=BoardPreviewData.workflowSamples(C).map(project=>({...project,previewOnly:true}));
     return disconnectedSamples;
   }
   function relatedRows(includeRemoved=false){
@@ -208,7 +208,7 @@
   }
   function uiuxOriginal(id){return state.projects.find(p=>p.id===id)||disconnectedWorkflowRows().find(p=>p.id===id);}
   function uiuxDetail(id){const p=uiuxOriginal(id);if(p)showDialog(UIUX.detail(p,featureContext()));}
-  function uiuxUpdate(id,operation){const index=state.projects.findIndex(p=>p.id===id);if(index<0)throw Error('연결 전 샘플은 보기 전용입니다.');state.projects[index]=operation(state.projects[index]);changed();render();}
+  function uiuxUpdate(id,operation){const index=state.projects.findIndex(p=>p.id===id);if(index<0){const samples=disconnectedWorkflowRows(),sampleIndex=samples.findIndex(p=>p.id===id);if(sampleIndex<0)throw Error('과업을 찾을 수 없습니다.');samples[sampleIndex]=operation(samples[sampleIndex]);render();toast('샘플 변경은 현재 화면에서만 유지됩니다.');return;}state.projects[index]=operation(state.projects[index]);changed();render();}
   function publishingOriginal(id){return (state.publishingDocuments||[]).find(p=>p.id===id)||uiuxOriginal(id);}
   function publishingUpdate(id,operation){const index=(state.publishingDocuments||[]).findIndex(p=>p.id===id);if(index<0){uiuxUpdate(id,operation);return;}state.publishingDocuments[index]=operation(state.publishingDocuments[index]);changed();render();}
   function publishingInput(form){const fd=new FormData(form),list=prefix=>{const names=fd.getAll(prefix+'Name');return fd.getAll(prefix+'Url').map((url,i)=>({name:String(names[i]||''),url:String(url||'')})).filter(l=>l.name||l.url);};return {section:fd.get('section')||form.dataset?.section||'',path:[1,2,3].map(n=>fd.get('depth'+n)==='__new__'?String(fd.get('newDepth'+n)||'').trim()||'__choose__':String(fd.get('depth'+n)??(n===1?'__choose__':''))),links:list('link'),developmentLinks:list('development'),artifacts:list('artifact')};}
@@ -866,13 +866,13 @@
         if(form.dataset.uiuxForm==='release'){uiuxUpdate(id,p=>UIUX.M.release(p,form.dataset.stage,fd.get('url'),C,BoardTaskBoard,user.name,form.dataset.taskId));$('#editor').close();return;}
         if(form.dataset.uiuxForm==='starts'){
           uiuxUpdate(id,original=>{const p=UIUX.M.read(original,C,BoardTaskBoard),starts={...p.workflow.starts};let count=0;
-            for(const task of p.tasks){const value=fd.get('started_'+task.id);if(value==null)continue;if(!task.assignees.includes(user.name))throw Error('본인 담당 업무만 변경할 수 있습니다.');if(!UIUX.M.date(value))throw Error('시작일을 확인해 주세요.');starts[task.id]=value;count++;}
-            if(!count)throw Error('본인 담당 업무만 변경할 수 있습니다.');return UIUX.M.write(original,{workflow:{...p.workflow,starts}},'작업 시작일 수정',C,user.name);
+            for(const task of p.tasks){const value=fd.get('started_'+task.id);if(value==null)continue;if(!UIUX.M.date(value))throw Error('시작일을 확인해 주세요.');starts[task.id]=value;count++;}
+            if(!count)throw Error('변경할 담당 업무가 없습니다.');return UIUX.M.write(original,{workflow:{...p.workflow,starts}},'작업 시작일 수정',C,user.name);
           });uiuxDetail(id);return;
         }
         if(form.dataset.uiuxForm==='start'){
           const date=fd.get('started');if(!UIUX.M.date(date))throw Error('시작일을 확인해 주세요.');
-          uiuxUpdate(id,original=>{const p=UIUX.M.read(original,C,BoardTaskBoard),task=p.tasks.find(t=>t.id===form.dataset.taskId);if(!task?.assignees.includes(user.name))throw Error('본인 담당 업무만 변경할 수 있습니다.');return UIUX.M.write(original,{workflow:{...p.workflow,starts:{...p.workflow.starts,[task.id]:date}}},task.role+' 시작일 수정',C,user.name);});uiuxDetail(id);return;
+          uiuxUpdate(id,original=>{const p=UIUX.M.read(original,C,BoardTaskBoard),task=p.tasks.find(t=>t.id===form.dataset.taskId);if(!task)throw Error('담당 업무를 찾을 수 없습니다.');return UIUX.M.write(original,{workflow:{...p.workflow,starts:{...p.workflow.starts,[task.id]:date}}},task.role+' 시작일 수정',C,user.name);});uiuxDetail(id);return;
         }
         uiuxUpdate(id,p=>UIUX.M.comment(p,{content:fd.get('content'),commentId:form.dataset.commentId},C,BoardTaskBoard,user.name));uiuxDetail(id);
       })().catch(report).finally(()=>{delete form.dataset.saving;});return;

@@ -39,7 +39,7 @@ test('다른 작업자의 상태도 편집하며 댓글은 본인만 수정한�
 test('필터·주소·날짜 검증과 연결 전 샘플 보호',()=>{
  assert.equal(M.match('운영반영완료','진행중'),false);assert.equal(M.match('완료','진행중'),true);assert.equal(M.match('보류','all'),true);
  assert.equal(M.date('2026-02-30'),'');assert.equal(M.date('2026.11.20'),'2026-11-20');assert.equal(M.safeUrl('data:text/html,hello'),'');
- assert.throws(()=>M.toggle({...source(),readOnlySample:true},'source-task:퍼블',C,B,'김무현'),/보기 전용/);
+ assert.doesNotThrow(()=>M.toggle({...source(),readOnlySample:true},'source-task:퍼블',C,B,'정윤정'));assert.throws(()=>M.toggle(source(),'source-task:퍼블',C,B,''),/로그인/);
 });
 test('본인 완료 기록은 보존하면서 새 고객 JSON의 다른 작업자·내용·상태를 최신화한다',()=>{
  const original=source();let p=M.toggle(original,'source-task:디자인',C,B,'홍소영');

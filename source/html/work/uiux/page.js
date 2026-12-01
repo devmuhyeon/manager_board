@@ -11,7 +11,7 @@
  function links(p,esc){return '<div class="ux-links">'+p.links.filter(l=>M.safeUrl(l.url)).map((l,i)=>'<a href="'+esc(M.safeUrl(l.url))+'" target="_blank" rel="noopener">'+esc(l.name||'링크 '+(i+1))+'</a>').join('')+'</div>';}
  function card(p,t,c){
   const {esc,button,user,C}=c,status=p.onHold?'보류':p.release.production?'운영반영완료':t?(M.done(t)?(p.release.development?'개발반영':t.status):t.status):p.status,visual=!p.onHold&&t&&M.done(t)&&!t.release?.development&&status!=='운영반영완료'?'완료':status;
-  const attrs=data(p,esc,t?'data-task-id="'+esc(t.id)+'" data-role="'+t.role+'"':''),own=!p.readOnlySample&&Boolean(user?.name);
+  const attrs=data(p,esc,t?'data-task-id="'+esc(t.id)+'" data-role="'+t.role+'"':''),own=Boolean(user?.name);
   const deadline=M.date(p.requestedDue)||p.requestedDue;
   const person=(t?c.P.orderNames(c.state,t.assignees):[]).map(name=>'<span class="ux-worker">'+esc(name)+'</span>').join('');
   return '<article class="ux-card '+(visual==='운영반영완료'?'ux-released':visual==='완료'?'ux-completed':'')+'" data-card-id="'+esc(p.id)+'">'+badges(p,status,esc)
@@ -22,7 +22,7 @@
  }
  function releaseFooter(p,t,c,attrs){
   const {esc,button,user}=c,release=p.release;if(!p.complete&&!release.development&&!release.production)return '';
-  return '<div class="ux-release-actions">'+['development','production'].map(stage=>{const label=stage==='development'?'개발 반영':'운영 반영';return release[stage]?'<a class="ux-release-link" target="_blank" rel="noopener" href="'+esc(M.safeUrl(release[stage].url))+'">'+label+'</a>':button('uiuxRelease',label,'',attrs+' data-stage="'+stage+'"'+(!p.readOnlySample&&user?.name&&p.readyToRelease&&(stage==='development'||release.development)?'':' disabled'));}).join('')+'</div>';
+  return '<div class="ux-release-actions">'+['development','production'].map(stage=>{const label=stage==='development'?'개발 반영':'운영 반영';return release[stage]?'<a class="ux-release-link" target="_blank" rel="noopener" href="'+esc(M.safeUrl(release[stage].url))+'">'+label+'</a>':button('uiuxRelease',label,'',attrs+' data-stage="'+stage+'"'+(user?.name&&p.readyToRelease&&(stage==='development'||release.development)?'':' disabled'));}).join('')+'</div>';
  }
  function render(c){
   const {esc,button,uiuxUi={},boardName,filters}=c,entries=rows(c).filter(p=>(!boardName||[p.title,...p.tasks.flatMap(t=>t.assignees)].some(s=>s.includes(boardName)))&&(!filters.from||p.requestedDue>=filters.from)&&(!filters.to||p.requestedDue<=filters.to));
@@ -66,9 +66,9 @@
     return '<section class="ux-assignment-part" data-uiux-assignment-part="'+role+'"'+(selected?'':' hidden')+'><input type="hidden" name="roles" value="'+role+'"'+(selected?'':' disabled')+'>'+(role==='기타'?'<p>기타</p>':'<div class="ux-assignment-head"><h3>'+role+'</h3><details class="ux-assignee-select"><summary><span data-uiux-assignee-label>'+esc(t?.assignees.join(', ')||'작업자')+'</span>'+c.Icons.arrow('down')+'</summary><div>'+checks('작업자','assignees_'+role,names,t?.assignees||[],esc)+'</div></details><label>상태 '+select('status_'+role,C.STATUSES,t?.status||'진행중',esc,'')+'</label></div>'+textarea(role+' 작업 내용','notes_'+role,t?.notes||'',esc))+'</section>';
    }).join('')+'<p class="ux-error" id="uiuxError" role="alert"></p></div><div class="modal-foot"><button class="primary" type="submit">등록</button>'+button('close','닫기')+'</div></form>';
  }
- function startDates(p,c){const {esc,button,user}=c,own=p.tasks.some(t=>t.assignees.includes(user.name))&&!p.readOnlySample;return '<form class="ux-detail-dates" data-uiux-form="starts" data-id="'+esc(p.id)+'"><div class="ux-start-fields"><span>작업 시작일:</span>'+p.tasks.map(t=>'<label>'+t.role+'<input type="date" name="started_'+esc(t.id)+'" value="'+esc(t.started)+'"'+(!p.readOnlySample&&t.assignees.includes(user.name)?'':' disabled')+'></label>').join('')+'</div>'+button('uiuxSubmitStarts','수정','',own?'':'disabled')+'<div class="ux-completion-dates"><span>완료일:</span>'+p.tasks.map(t=>'<p>'+t.role+' <time>'+esc(t.completedOn||c.BoardTaskBoard.sourceDetails(p,t.role).end||'—')+'</time></p>').join('')+'</div></form>';}
+ function startDates(p,c){const {esc,button,user}=c,own=Boolean(user?.name);return '<form class="ux-detail-dates" data-uiux-form="starts" data-id="'+esc(p.id)+'"><div class="ux-start-fields"><span>작업 시작일:</span>'+p.tasks.map(t=>'<label>'+t.role+'<input type="date" name="started_'+esc(t.id)+'" value="'+esc(t.started)+'"'+(Boolean(user?.name)?'':' disabled')+'></label>').join('')+'</div>'+button('uiuxSubmitStarts','수정','',own?'':'disabled')+'<div class="ux-completion-dates"><span>완료일:</span>'+p.tasks.map(t=>'<p>'+t.role+' <time>'+esc(t.completedOn||c.BoardTaskBoard.sourceDetails(p,t.role).end||'—')+'</time></p>').join('')+'</div></form>';}
  function detail(original,c){
-  const {C,BoardTaskBoard:Board,esc,button,user,D,member,displayProfile}=c,p=M.read(original,C,Board),disabled=p.readOnlySample?' disabled':'';
+  const {C,BoardTaskBoard:Board,esc,button,user,D,member,displayProfile}=c,p=M.read(original,C,Board),disabled=user?.name?'':' disabled';
   const events=(original.logs||[]).slice().sort((a,b)=>String(b.at||b.date).localeCompare(a.at||a.date));
   return '<div class="ux-dialog ux-detail-dialog"><div class="modal-head"><h2>'+esc(p.title)+'</h2>'+button('close','닫기')+'</div><div class="modal-body ux-detail-layout"><main>'+startDates(p,c)+'<p class="ux-request-meta">요청자: '+esc(p.requester||'—')+' / 요청팀: '+esc(p.customer||'—')+' / 요청구분: '+esc(p.requestedRoles.join(', '))+'<br>요청일자: '+esc(p.requested||'—')+' / 완료요청일자: '+esc(p.requestedDue||'—')+'</p>'
    +'<section class="ux-work-notes">'+p.tasks.map(t=>'<section><h4>'+t.role+'</h4><pre>'+esc(t.notes||'기재된 작업 내용이 없습니다.')+'</pre></section>').join('')+'</section>'

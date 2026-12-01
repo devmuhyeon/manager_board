@@ -24,7 +24,7 @@
   return {...p,workflow:w,tasks:tasks.map(t=>({...t,release})),requestedRoles,release,complete,readyToRelease,status,onHold,stageStatus,title:p.title||detail.title,requester:p.requester||raw.요청자||detail.customer,customer:p.customer||raw.요청팀||detail.customer,requested:p.requested||raw.요청일자||raw.요청일||'',requestedDue:p.requestedDue||detail.requestedDue||'',background:w.background??raw.요청배경??'',requirements:w.requirements??raw.요청사항??raw.요청내용??p.description??'',folder:w.folder??raw.산출물결과폴더??raw.산출물폴더??'',handoff:w.handoff??raw.작성기연동링크??'',links:w.links||[p.link,raw.퍼블링크,raw.작업링크].filter(Boolean).map(url=>({name:'작업 링크',url})),readOnlySample:original.readOnlySample};
  }
  function write(original,values,event,C,actor){
-  if(original.readOnlySample)throw Error('연결 전 샘플은 보기 전용입니다. 샘플 검토 모드에서 확인해 주세요.');
+  if(!actor)throw Error('로그인이 필요합니다.');
   const log={id:C.uid(),date:C.today(),at:new Date().toISOString(),author:actor,kind:event,content:event};
   return original.raw?{...original,overrides:{...original.overrides,...values},logs:[...(original.logs||[]),log]}:{...original,...values,logs:[...(original.logs||[]),log]};
  }
