@@ -836,7 +836,7 @@ test('UIUX에서 다른 작업자의 카드를 완료하고 개별 반영 팝업
  const h=harness(),raw={id:'anyone-card',과업명:'카드 공통 권한',담당자_디자인:'홍소영',담당자_퍼블:'임정규',진행상태:'진행중'};h.api.seed(C.importRows(fixture(),[raw]).state);h.api.session('김무현','work');h.api.render();
  const id=h.api.read().state.projects[0].id;await h.api.act({dataset:{action:'uiuxToggle',id,taskId:'source-task:디자인'}});
  const M=require('../source/html/work/uiux/model.js');assert.equal(M.read(h.api.read().state.projects[0],C,h.context.BoardTaskBoard).tasks.find(t=>t.role==='디자인').status,'완료');
- await h.api.act({dataset:{action:'uiuxRelease',id,taskId:'source-task:디자인',stage:'development'}});assert.match(h.element('#editor').innerHTML,/data-task-id="source-task:디자인"/);
+ await h.api.act({dataset:{action:'uiuxToggle',id,taskId:'source-task:퍼블'}});await h.api.act({dataset:{action:'uiuxRelease',id,taskId:'source-task:디자인',stage:'development'}});assert.match(h.element('#editor').innerHTML,/data-task-id="source-task:디자인"/);
  h.submit({dataset:{uiuxForm:'release',id,taskId:'source-task:디자인',stage:'development'},fields:{url:'https://example.com/design'}});
- const p=h.api.read().state.projects[0],view=M.read(p,C,h.context.BoardTaskBoard);assert.equal(view.tasks.find(t=>t.role==='퍼블').status,'진행중');assert.equal(view.tasks.find(t=>t.role==='디자인').release.development.by,'김무현');assert.deepEqual(p.raw,raw);C.validateState(JSON.parse(JSON.stringify(h.api.read().state)));
+ const p=h.api.read().state.projects[0],view=M.read(p,C,h.context.BoardTaskBoard);assert.equal(view.tasks.find(t=>t.role==='퍼블').status,'완료');assert.equal(view.tasks.find(t=>t.role==='디자인').release.development.by,'김무현');assert.deepEqual(p.raw,raw);C.validateState(JSON.parse(JSON.stringify(h.api.read().state)));
 });

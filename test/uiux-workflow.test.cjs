@@ -58,9 +58,8 @@ test('완료 후 수정의 공백을 보존해 다른 업무 완료 저장도 �
 
 test('완료된 카드에서 누구나 공통 반영을 등록하고 다른 담당 업무의 상태를 보존한다',()=>{
  let p=source(),raw=JSON.stringify(p.raw);p=M.toggle(p,'source-task:디자인',C,B,'정윤정');
- p=M.release(p,'development','https://example.com/design',C,B,'임정규','source-task:디자인');
- assert.throws(()=>M.release(p,'development','https://example.com/pub',C,B,'임정규','source-task:퍼블'),/완료/);
- p=M.release(p,'production','https://example.com/design-live',C,B,'김무현','source-task:디자인');let view=M.read(p,C,B);assert.equal(view.status,'운영반영완료');assert.equal(view.tasks.find(t=>t.role==='퍼블').status,'진행중');assert.equal(view.tasks.find(t=>t.role==='퍼블').release.production.url,'https://example.com/design-live');assert.equal(view.tasks.find(t=>t.role==='디자인').release.production.by,'김무현');
+ assert.throws(()=>M.release(p,'development','https://example.com/design',C,B,'임정규','source-task:디자인'),/모두 완료/);p=M.toggle(p,'source-task:퍼블',C,B,'정윤정');p=M.release(p,'development','https://example.com/design',C,B,'임정규','source-task:디자인');
+ p=M.release(p,'production','https://example.com/design-live',C,B,'김무현','source-task:디자인');let view=M.read(p,C,B);assert.equal(view.status,'운영반영완료');assert.equal(view.tasks.find(t=>t.role==='퍼블').status,'완료');assert.equal(view.tasks.find(t=>t.role==='퍼블').release.production.url,'https://example.com/design-live');assert.equal(view.tasks.find(t=>t.role==='디자인').release.production.by,'김무현');
  const loaded=C.validateState(JSON.parse(JSON.stringify({...C.emptyState(),projects:[p]}))).projects[0];p=M.toggle(loaded,'source-task:디자인',C,B,'임정규');view=M.read(p,C,B);assert.equal(view.tasks.find(t=>t.role==='디자인').release.production,undefined);assert.equal(JSON.stringify(p.raw),raw);
 });
 
@@ -68,4 +67,15 @@ test('기획·디자인·퍼블은 과업 하나의 반영 주소를 공유한�
  let p=source();p=M.toggle(p,'source-task:디자인',C,B,'임정규');p=M.toggle(p,'source-task:퍼블',C,B,'정윤정');p=M.release(p,'development','https://example.com/shared-dev',C,B,'정윤정','source-task:디자인');
  let view=M.read(p,C,B);assert.equal(view.tasks[0].release.development.url,view.tasks[1].release.development.url);
  p=M.release(p,'production','https://example.com/shared-live',C,B,'홍소영','source-task:퍼블');view=M.read(p,C,B);assert.equal(view.tasks[0].release.production.url,view.tasks[1].release.production.url);assert.equal(view.release.production.by,'홍소영');assert.deepEqual(view.workflow.taskReleases,{});C.validateState({...C.emptyState(),projects:[p]});
+});
+
+for(const phase of ['진행중','완료','개발반영','운영반영완료'])test(phase+' 단계에서 공통 보류·해제와 저장 복원을 지원한다',()=>{
+ let p=source();if(phase!=='진행중'){p=M.toggle(p,'source-task:디자인',C,B,'정윤정');p=M.toggle(p,'source-task:퍼블',C,B,'홍소영');}if(['개발반영','운영반영완료'].includes(phase))p=M.release(p,'development','https://example.com/hold-dev',C,B,'정윤정');if(phase==='운영반영완료')p=M.release(p,'production','https://example.com/hold-live',C,B,'홍소영');
+ const raw=JSON.stringify(p.raw),edit=(p,workflowState)=>{const v=M.read(p,C,B);return {...input(),title:v.title,roles:v.requestedRoles,assignees:Object.fromEntries(v.tasks.map(t=>[t.role,t.assignees])),statuses:Object.fromEntries(v.tasks.map(t=>[t.role,t.status])),workflowState};};
+ p=M.save(p,edit(p,'보류'),C,B,'임정규',members);let v=M.read(p,C,B);assert.equal(v.status,'보류');assert.equal(v.readyToRelease,false);assert.throws(()=>M.release(p,'development','https://example.com/skip',C,B,'김무현'),/보류/);assert.throws(()=>M.toggle(p,'source-task:퍼블',C,B,'김무현'),/보류/);
+ p=C.validateState(JSON.parse(JSON.stringify({...C.emptyState(),projects:[p]}))).projects[0];p=M.save(p,edit(p,'active'),C,B,'김무현',members);v=M.read(p,C,B);assert.equal(v.status,phase);assert.equal(JSON.stringify(p.raw),raw);
+});
+
+test('보류 수정은 변경하지 않은 고객 원본의 누락 날짜를 강제로 바꾸지 않는다',()=>{
+ const p=source();delete p.raw.요청일;p.requested='';const v=M.read(p,C,B);const saved=M.save(p,{...input(),title:v.title,requested:v.requested,requestedDue:v.requestedDue,roles:v.requestedRoles,assignees:Object.fromEntries(v.tasks.map(t=>[t.role,t.assignees])),workflowState:'보류'},C,B,'김무현',members);assert.equal(M.read(saved,C,B).status,'보류');assert.deepEqual(saved.raw,p.raw);assert.equal(saved.overrides.requested,'');
 });
