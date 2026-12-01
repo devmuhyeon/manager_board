@@ -51,7 +51,7 @@
   let peopleSection='org';
   const expenseService=BoardCardExpenses.create({uid:C.uid,isAdmin:P.isOverallAdmin});
   let expenseCardId='',expenseMonth=BoardCardExpenses.today().slice(0,7);
-  let scheduleWeekOffset=0,statsQuery={},kpiMode='live';
+  let scheduleWeekOffset=0,statsQuery={};
   let linkedProject='',selectedProject='',leaveView='table',leaveMonth=C.today().slice(0,7),leaveSearch='';
   let leaveWeekDate=C.today(),leaveSelectedDay='';
   let leaveYear=C.today().slice(0,4),leaveOwner='';
@@ -165,7 +165,7 @@
     syncRoster();if(!user){login();return;}user=member(user.name)||user;
     if(page==='people'&&!W.canPersonnel(state,user.name))page='dashboard';
     const titles=N.titles;
-    let body=Object.hasOwn(BoardFeaturePages.toys.items,page)?BoardFeaturePages.toys.render({page,esc,state,user,button,Icons,admin:P.isOverallAdmin(state,user.name),ui:toyUi,D,displayProfile,onlinePeople:presence.snapshot().people,memberOrder:P.orderedMembers(state)}):page==='errorImprovements'?BoardFeaturePages['work/error-improvements'].render():page==='publishingDocs'?Publishing.render(featureContext()):page==='workContent'?'<section class="card"><p class="empty">등록된 '+esc(titles[page])+' 업무가 없습니다.</p></section>':page==='projects'?BoardProjectReport.render({rows:relatedRows(Boolean(selectedProject)),selected:selectedProject,C,N,Board:BoardTaskBoard,members:state.members,esc,button,orderNames:names=>P.orderNames(state,names)}):page==='dashboard'?dashboard():page==='work'||page==='customers'?dashboardContent():page==='users'?userWorkPage():page==='board'?D.board(state,user,boardTeam,boardPostId):page==='cardHistory'?expensePage():page==='today'?D.today(state,user):page==='report'?report():page==='kpi'?BoardKpi.render({rows:sourceRows({forReports:true}),Board:BoardTaskBoard,C,esc,button,mode:kpiMode,samples:typeof BoardKpiSamples!=='undefined'?BoardKpiSamples:undefined}):page==='stats'?statisticsPage():page==='settings'?settings():page==='people'?peoplePage():page==='memo'?personalPanel():page==='schedule'?weeklySchedule():page==='deadlines'?deadlinePage():page==='leaves'?vacationPage():revisionPage();
+    let body=Object.hasOwn(BoardFeaturePages.toys.items,page)?BoardFeaturePages.toys.render({page,esc,state,user,button,Icons,admin:P.isOverallAdmin(state,user.name),ui:toyUi,D,displayProfile,onlinePeople:presence.snapshot().people,memberOrder:P.orderedMembers(state)}):page==='errorImprovements'?BoardFeaturePages['work/error-improvements'].render():page==='publishingDocs'?Publishing.render(featureContext()):page==='workContent'?'<section class="card"><p class="empty">등록된 '+esc(titles[page])+' 업무가 없습니다.</p></section>':page==='projects'?BoardProjectReport.render({rows:relatedRows(Boolean(selectedProject)),selected:selectedProject,C,N,Board:BoardTaskBoard,members:state.members,esc,button,orderNames:names=>P.orderNames(state,names)}):page==='dashboard'?dashboard():page==='work'||page==='customers'?dashboardContent():page==='users'?userWorkPage():page==='board'?D.board(state,user,boardTeam,boardPostId):page==='cardHistory'?expensePage():page==='today'?D.today(state,user):page==='report'?report():page==='stats'?statisticsPage():page==='settings'?settings():page==='people'?peoplePage():page==='memo'?personalPanel():page==='schedule'?weeklySchedule():page==='deadlines'?deadlinePage():page==='leaves'?vacationPage():revisionPage();
     $('#app').innerHTML=BoardDisplayStyles.shell('<div class="shell"><aside class="sidebar">'+brand()+'<div class="subbrand">WORK24 × PLACECND</div><nav class="nav" aria-label="주 메뉴">'+N.menu({page,closed:closedNav,canPersonnel:W.canPersonnel(state,user.name),esc,button})+'</nav><div class="sidebar-bottom"><div class="user">'+D.avatar(displayProfile(user))+'<div><strong>'+esc(user.name)+'</strong> <span class="muted">'+esc(user.rank||'직급 미지정')+'</span><div class="muted">'+esc(N.teamLabel(user.team))+' 팀</div></div>'+button('logout','로그아웃')+'</div></div></aside><main class="main"><header class="topbar">'+connectionBar()+'<div class="breadcrumb">WorkLog / <strong>'+titles[page]+'</strong></div><div class="topright">'+(demoSession?'<span class="preview-label">UI/UX 샘플 · 새로고침 시 초기화</span>':'')+'<span id="onlineProfiles">'+renderOnlineProfiles()+'</span><span class="muted topbar-date">'+new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'short'})+'</span>'+button('refreshAll',Icons.arrow('refresh')+' 새로고침')+button('save','내용 저장','primary',saving?'disabled':'')+button('widgets',Icons.arrow('widget'),'topbar-widget','aria-label="바탕화면 위젯 열기" title="바탕화면 위젯"')+button('preferences','⚙ 설정')+'</div></header><div class="content" tabindex="-1"><div class="page-actions">'+(['revisions'].includes(page)?button('export',Icons.arrow('download')+' 엑셀 내보내기'):'' )+'</div>'+linkedProjectBar()+body+'</div></main></div>',styles.current());
     document.documentElement.dataset.boardView=String(page==='work'&&view==='board');
     BoardMemoCarousel.init(document);
@@ -326,20 +326,14 @@
   }
   async function act(el){
     if(el.dataset.action==='memoSlide'){BoardMemoCarousel.move(el);return;}
-    const a=el.dataset.action;
+    const a=el.dataset.action;if(a?.startsWith('uiux')&&!state.members.some(m=>m.name===user?.name&&m.active!==false))throw Error('로그인한 재직자만 변경할 수 있습니다.');
     if(a==='toy'){
       if(!user)return;
       const action=el.dataset.toyAction;
       if(action==='mealRecommend'){toyUi.mealId=BoardFeaturePages.toys.Meals.pick(toyUi.mealId).id;render();return;}
-      if(action==='wordMore'){toyUi.wordLimit=(toyUi.wordLimit||100)+100;render();return;}
-      if(action==='wordForfeit'){
-        const last=BoardFeaturePages.toys.Model.wordGame(state.toys).entries.at(-1);
-        if(!last)throw Error('단어가 나온 뒤에 포기할 수 있습니다.');
-        if(!confirm('현재 판 참여 '+BoardFeaturePages.toys.Model.scoreSize(BoardFeaturePages.toys.Model.wordGame(state.toys))+'명 기준으로 감점됩니다. 기록을 보관하고 워크로그에서 새 판을 시작할까요?'))return;
-      }
+      if(action.startsWith('word'))throw Error('끝말잇기는 제거되었습니다.');
       if(action==='pollDelete'&&!confirm('이 투표와 참여 내역을 삭제하시겠습니까?'))return;
       state.toys=BoardFeaturePages.toys.Model.apply(state.toys,action,el.dataset,{user:user.name,admin:P.isOverallAdmin(state,user.name)});
-      if(action==='wordForfeit'){$('#toyWordInput').value='';toyUi.wordLimit=100;}
       toyUi.spin=false;changed();render();return;
     }
     if(demoSession&&['connect','reload','restore','import','sourceFolder','sourceFile','targetFolder','permitFolders','refreshAll','refreshSource','logout','save'].includes(a)){toast('샘플 검토 모드입니다. 변경은 이 화면에서만 유지되며 새로고침하면 초기화됩니다.');return;}
@@ -360,8 +354,8 @@
     if(a==='uiuxRemoveLink'){el.closest('.ux-link-row').remove();return;}
     if(a==='uiuxToggle'){uiuxUpdate(el.dataset.id,p=>UIUX.M.toggle(p,el.dataset.taskId,C,BoardTaskBoard,user.name));return;}
     if(a==='uiuxRelease'){
-      const p=UIUX.M.read(uiuxOriginal(el.dataset.id),C,BoardTaskBoard),stage=el.dataset.stage;
-      showDialog('<form data-uiux-form="release" data-id="'+esc(p.id)+'" data-stage="'+esc(stage)+'" class="ux-dialog"><div class="modal-head"><h2>'+esc(stage==='development'?'개발 반영':'운영 반영')+'</h2>'+button('close','닫기')+'</div><div class="modal-body"><p>'+esc(p.title)+'</p><label class="ux-field">반영 주소<input name="url" required value="'+esc(p.release[stage]?.url||'')+'" placeholder="https:// 또는 파일 경로"></label><p id="uiuxError" role="alert"></p></div><div class="modal-foot">'+button('close','취소')+'<button type="submit" class="primary">확인</button></div></form>');return;
+      const p=UIUX.M.read(uiuxOriginal(el.dataset.id),C,BoardTaskBoard),stage=el.dataset.stage,task=p.tasks.find(t=>t.id===el.dataset.taskId),release=task?.release||p.release;
+      showDialog('<form data-uiux-form="release" data-id="'+esc(p.id)+'" data-stage="'+esc(stage)+'" data-task-id="'+esc(task?.id||'')+'" class="ux-dialog"><div class="modal-head"><h2>'+esc(stage==='development'?'개발 반영':'운영 반영')+'</h2>'+button('close','닫기')+'</div><div class="modal-body"><p>'+esc(p.title)+'</p><label class="ux-field">반영 주소<input name="url" required value="'+esc(release[stage]?.url||'')+'" placeholder="https:// 또는 파일 경로"></label><p id="uiuxError" role="alert"></p></div><div class="modal-foot">'+button('close','취소')+'<button type="submit" class="primary">확인</button></div></form>');return;
     }
     if(a==='uiuxDeleteComment'||a==='uiuxEditComment'){
       const p=UIUX.M.read(uiuxOriginal(el.dataset.id),C,BoardTaskBoard),comment=p.workflow.comments?.find(x=>x.id===el.dataset.commentId);if(!comment)return;
@@ -374,7 +368,6 @@
     if(a==='toggleWeek'){const key=el.dataset.key;closedWeeks=closedWeeks.includes(key)?closedWeeks.filter(x=>x!==key):[...closedWeeks,key];if(!BoardFold.toggle(el,closedWeeks.includes(key)))render();return;}
     if(a==='toggleLane'){const key=el.dataset.key;closedLanes=closedLanes.includes(key)?closedLanes.filter(x=>x!==key):[...closedLanes,key];if(!BoardFold.toggle(el,closedLanes.includes(key)))render();return;}
     if(a==='birthdayInfo'){toast(el.getAttribute?.('title')||'생일을 축하합니다!');return;}
-    if(a==='kpiMode'){if(['sample','live'].includes(el.dataset.mode)){kpiMode=el.dataset.mode;render();}return;}
     if(a==='calendarFilter'){calendarFilter=['all','project','memo'].includes(el.dataset.filter)?el.dataset.filter:'all';render();return;}
     if(a==='calendarWeek'){const start=el.dataset.date,end=new Date(start+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+6);const finish=end.toISOString().slice(0,10),events=BoardBriefingCalendar.events(state,user.name,C).filter(item=>(calendarFilter==='all'||item.kind===calendarFilter)&&item.start<=finish&&item.end>=start);showDialog('<div class="modal-head"><h2>'+esc(start)+' ~ '+esc(finish)+'</h2>'+button('close','닫기')+'</div><div class="modal-body calendar-week-list">'+events.map(item=>'<article>'+button(item.kind==='project'?'calendarProject':'calendarMemo',esc(item.title),'project-button','data-id="'+esc(item.id)+'"')+'<small>'+esc(item.start+' ~ '+item.end)+'</small></article>').join('')+'</div>');return;}
     if(a==='calendarProject'||a==='calendarMemo'){$('#editor').close();if(a==='calendarProject')boardDetail(el.dataset.id);else openMemo(el.dataset.id);return;}
@@ -469,7 +462,7 @@
       $('.people-tabs button.active')?.focus();
       return;
     }
-    if(a==='page'){navFocus={page:el.dataset.page};toyUi.spin=false;linkedProject='';selectedProject='';if($('#editor').open)$('#editor').close();if(el.dataset.page==='people'&&!W.canPersonnel(state,user.name))throw new Error('인원관리 권한이 없습니다.');page=el.dataset.page;view=page==='work'?'board':'category';if(page==='work')filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'due',from:'',to:''};if(page==='work'&&uiuxUi.period)Object.assign(filters,UIUX.M.period(uiuxUi.period,C.today()));scope='all';filters.customer='';filters.requester='';if(page==='report'){filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'requestedDue',from:'',to:''};}render();if(page==='stats'||page==='publishingDocs'||Object.hasOwn(reportViews,page))await refreshWorkflowSource();}
+    if(a==='page'){if(['kpi','toyWordChain'].includes(el.dataset.page))throw Error('제거된 메뉴입니다.');navFocus={page:el.dataset.page};toyUi.spin=false;linkedProject='';selectedProject='';if($('#editor').open)$('#editor').close();if(el.dataset.page==='people'&&!W.canPersonnel(state,user.name))throw new Error('인원관리 권한이 없습니다.');page=el.dataset.page;view=page==='work'?'board':'category';if(page==='work')filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'due',from:'',to:''};if(page==='work'&&uiuxUi.period)Object.assign(filters,UIUX.M.period(uiuxUi.period,C.today()));scope='all';filters.customer='';filters.requester='';if(page==='report'){filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'requestedDue',from:'',to:''};}render();if(page==='stats'||page==='publishingDocs'||Object.hasOwn(reportViews,page))await refreshWorkflowSource();}
     else if(a==='resetStats'){statsQuery={};render();}
     else if(a==='scheduleWeek'){
       scheduleWeekOffset=el.dataset.step==='current'?0:scheduleWeekOffset+(el.dataset.step==='previous'?-1:1);
@@ -819,6 +812,7 @@
   document.addEventListener('input',e=>{const el=e.target;if(!heroDraft||!el.closest?.('#heroDesignForm'))return;const config=heroDraft[heroDraft.mode];if(el.dataset.heroColor){config[el.dataset.heroColor]=el.value;const check=document.querySelector('[data-hero-transparent="'+el.dataset.heroColor+'"]');if(check)check.checked=false;}else if(el.dataset.heroTransparent){const key=el.dataset.heroTransparent;config[key]=el.checked?'transparent':document.querySelector('[data-hero-color="'+key+'"]').value;}else if(el.hasAttribute('data-hero-flip')){config.flip=el.checked;}else if(el.dataset.heroPosition){config[el.dataset.heroPosition]=Number(el.value);const output=document.querySelector('[data-hero-output="'+el.dataset.heroPosition+'"]');if(output)output.textContent=el.value+(BoardBriefingHero.positions.find(p=>p[0]===el.dataset.heroPosition)?.[4]||'');}else return;heroDraft[heroDraft.mode]=BoardBriefingHero.clean(config,BoardBriefingHero.defaults(displayProfile(user),heroDraft.mode));$('#heroPreview').innerHTML=BoardBriefingHero.render({user:displayProfile(user),rows:heroRows(),C,N,esc,record:heroDraft,preview:true});BoardBriefingHero.mount(document);});
   document.addEventListener('change',e=>{const select=e.target.closest?.('.ux-assignee-select');if(select)select.querySelector('[data-uiux-assignee-label]').textContent=Array.from(select.querySelectorAll('input:checked')).map(i=>i.value).join(', ')||'작업자';});
   document.addEventListener('input',e=>{const match=e.target.name?.match(/^newDepth([12])$/);if(!match)return;const next=e.target.closest('form')?.querySelector('[name="depth'+(Number(match[1])+1)+'"]');if(next)next.disabled=!e.target.value.trim();});
+  document.addEventListener('change',e=>{if(!e.target.hasAttribute?.('data-expense-no-extra'))return;const form=e.target.closest('form'),field=form.querySelector('[data-expense-extra-field]'),input=field.querySelector('input');field.hidden=e.target.checked;input.disabled=e.target.checked;input.required=!e.target.checked;});
   document.addEventListener('change',e=>{const el=e.target;if(!el.hasAttribute?.('data-publishing-files'))return;publishingUi.files=Array.from(el.files||[]);const label=el.closest('.pd-upload')?.querySelector('[data-publishing-file-status],span:not(.pd-upload-icon)');if(label)label.textContent='선택한 파일 '+publishingUi.files.length+'개';});
   document.addEventListener('change',e=>{const el=e.target;if(el.dataset?.publishingDepth===undefined)return;const level=Number(el.dataset.publishingDepth),form=el.closest('form');publishingUi.draft=publishingInput(form);publishingUi.custom[level]=el.value==='__new__';for(let i=level+1;i<3;i++){publishingUi.draft.path[i]='';publishingUi.custom[i]=false;}const p=Publishing.rows(featureContext()).find(p=>p.id===publishingUi.selected);if(p)$('#publishingRegistration').innerHTML=Publishing.registration(p,featureContext());});
   document.addEventListener('change',e=>{const el=e.target;if(!el.dataset?.uiuxFilter)return;const lane=el.dataset.lane;uiuxUi[lane]={...uiuxUi[lane],[el.dataset.uiuxFilter]:el.value};render();});
@@ -856,6 +850,7 @@
       e.preventDefault();const form=e.target;if(form.dataset.saving)return;const fd=new FormData(form),id=form.dataset.id;form.dataset.saving='true';
       const report=error=>{const field=$('#uiuxError');if(field)field.textContent=error.message;else toast(error.message);};
       (async()=>{
+        if(!state.members.some(m=>m.name===user?.name&&m.active!==false))throw Error('로그인한 재직자만 변경할 수 있습니다.');
         if(formId==='uiuxProjectForm'){
           const attachments=Array.from(form.querySelector('[name="attachments"]').files||[]),old=id?uiuxOriginal(id):null;
           const previous=old?UIUX.M.read(old,C,BoardTaskBoard):null;
@@ -868,7 +863,7 @@
           if(old)uiuxUpdate(id,()=>saved);else {state.projects.push(saved);changed();render();}
           $('#editor').close();toast('과업을 저장했습니다. 내용 저장으로 공용 폴더에 반영하세요.');return;
         }
-        if(form.dataset.uiuxForm==='release'){uiuxUpdate(id,p=>UIUX.M.release(p,form.dataset.stage,fd.get('url'),C,BoardTaskBoard,user.name));$('#editor').close();return;}
+        if(form.dataset.uiuxForm==='release'){uiuxUpdate(id,p=>UIUX.M.release(p,form.dataset.stage,fd.get('url'),C,BoardTaskBoard,user.name,form.dataset.taskId));$('#editor').close();return;}
         if(form.dataset.uiuxForm==='starts'){
           uiuxUpdate(id,original=>{const p=UIUX.M.read(original,C,BoardTaskBoard),starts={...p.workflow.starts};let count=0;
             for(const task of p.tasks){const value=fd.get('started_'+task.id);if(value==null)continue;if(!task.assignees.includes(user.name))throw Error('본인 담당 업무만 변경할 수 있습니다.');if(!UIUX.M.date(value))throw Error('시작일을 확인해 주세요.');starts[task.id]=value;count++;}
@@ -888,16 +883,9 @@
       if(action==='mealSearch'){toyUi.mealQuery=String(new FormData(e.target).get('query')||'');render();return;}
       try{
         const input=Object.fromEntries(new FormData(e.target));
-        const previousMistakes=BoardFeaturePages.toys.Model.wordGame(state.toys).mistakes?.length||0;
+        if(action.startsWith('word'))throw Error('끝말잇기는 제거되었습니다.');
         state.toys=BoardFeaturePages.toys.Model.apply(state.toys,action,input,{user:user.name,admin:P.isOverallAdmin(state,user.name)});
-        toyUi.spin=action==='wheelSpin';
-        const mistake=action==='wordAdd'&&(state.toys.word.mistakes?.length||0)>previousMistakes?state.toys.word.mistakes.at(-1):null;
-        if(action==='wordAdd'&&!mistake){const field=e.target.querySelector?.('[name="word"]');if(field)field.value='';}
-        if(action==='pollCreate')e.target.reset?.();
-        changed();render();toyUi.spin=false;
-        if(mistake)$('#toyError').textContent=mistake.reason+' 오답 −'+mistake.participants+'점 (참여 '+mistake.participants+'명)';
-        else if(action==='wordAdd'){const entry=state.toys.word.entries.at(-1);toast('성공 +'+entry.points+'점 · 참여 '+entry.participants+'명');}
-        if(action==='wordAdd')$('#toyWordInput')?.focus?.({preventScroll:true});
+        toyUi.spin=action==='wheelSpin';if(action==='pollCreate')e.target.reset?.();changed();render();toyUi.spin=false;
       }catch(err){$('#toyError').textContent=err.message;}
       return;
     }

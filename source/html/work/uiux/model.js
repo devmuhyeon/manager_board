@@ -14,32 +14,34 @@
   const requestedRoles=[...new Set([...(w.roles||String(raw.요청구분||'').split(/[,/·\s]+/).filter(r=>roles.includes(r))),...tasks.map(t=>t.role)])];
   const sourceUrl=(...keys)=>keys.map(key=>safeUrl(typeof raw[key]==='object'?raw[key]?.url:raw[key])).find(Boolean);
   const dev=sourceUrl('개발반영URL','개발배포URL','개발반영','개발배포'),prod=sourceUrl('운영반영URL','운영배포URL','운영반영','운영배포');
-  const release={...(!w.suppressSourceRelease?{...(dev?{development:{url:dev}}:{}),...(prod?{production:{url:prod}}:{})}:{}),...w.release};
+  const legacyRelease={};for(const item of Object.values(w.taskReleases||{}))for(const stage of ['development','production'])if(item[stage]&&(!legacyRelease[stage]||String(item[stage].at)>String(legacyRelease[stage].at)))legacyRelease[stage]=item[stage];
+  const release={...legacyRelease,...(!w.suppressSourceRelease?{...(dev?{development:{url:dev}}:{}),...(prod?{production:{url:prod}}:{})}:{}),...w.release};
   const complete=requestedRoles.length?requestedRoles.every(role=>tasks.some(t=>t.role===role)&&tasks.filter(t=>t.role===role).every(done)):done(p);
   const status=release.production||p.status==='운영반영완료'?'운영반영완료':release.development?'개발반영':complete?'완료':tasks.some(t=>t.status==='반려')||!tasks.length&&p.status==='반려'?'반려':tasks.some(t=>t.status==='보류')||!tasks.length&&p.status==='보류'?'보류':'진행중';
-  const deploymentRoles=requestedRoles.filter(role=>role==='디자인'||role==='퍼블');
-  const readyToRelease=deploymentRoles.length>0&&deploymentRoles.every(role=>tasks.some(t=>t.role===role&&t.assignees.length)&&tasks.filter(t=>t.role===role).every(done));
-  return {...p,workflow:w,tasks,requestedRoles,release,complete,readyToRelease,status,title:p.title||detail.title,requester:p.requester||raw.요청자||detail.customer,customer:p.customer||raw.요청팀||detail.customer,requested:p.requested||raw.요청일자||raw.요청일||'',requestedDue:p.requestedDue||detail.requestedDue||'',background:w.background??raw.요청배경??'',requirements:w.requirements??raw.요청사항??raw.요청내용??p.description??'',folder:w.folder??raw.산출물결과폴더??raw.산출물폴더??'',handoff:w.handoff??raw.작성기연동링크??'',links:w.links||[p.link,raw.퍼블링크,raw.작업링크].filter(Boolean).map(url=>({name:'작업 링크',url})),readOnlySample:original.readOnlySample};
+  const readyToRelease=tasks.some(done);
+  return {...p,workflow:w,tasks:tasks.map(t=>({...t,release})),requestedRoles,release,complete,readyToRelease,status,title:p.title||detail.title,requester:p.requester||raw.요청자||detail.customer,customer:p.customer||raw.요청팀||detail.customer,requested:p.requested||raw.요청일자||raw.요청일||'',requestedDue:p.requestedDue||detail.requestedDue||'',background:w.background??raw.요청배경??'',requirements:w.requirements??raw.요청사항??raw.요청내용??p.description??'',folder:w.folder??raw.산출물결과폴더??raw.산출물폴더??'',handoff:w.handoff??raw.작성기연동링크??'',links:w.links||[p.link,raw.퍼블링크,raw.작업링크].filter(Boolean).map(url=>({name:'작업 링크',url})),readOnlySample:original.readOnlySample};
  }
  function write(original,values,event,C,actor){
   if(original.readOnlySample)throw Error('연결 전 샘플은 보기 전용입니다. 샘플 검토 모드에서 확인해 주세요.');
   const log={id:C.uid(),date:C.today(),at:new Date().toISOString(),author:actor,kind:event,content:event};
   return original.raw?{...original,overrides:{...original.overrides,...values},logs:[...(original.logs||[]),log]}:{...original,...values,logs:[...(original.logs||[]),log]};
  }
- function own(task,actor){if(!task?.assignees?.includes(actor))throw Error('본인 담당 업무만 변경할 수 있습니다.');}
  function toggle(original,taskId,C,Board,actor){
-  const p=read(original,C,Board),target=p.tasks.find(t=>t.id===taskId);own(target,actor);
-  const tasks=p.tasks.map(t=>t.id!==taskId?t:{...t,status:done(t)?'완료 후 수정':'완료',progress:100,completedOn:done(t)?t.completedOn:C.today()});
+  const p=read(original,C,Board),target=p.tasks.find(t=>t.id===taskId);if(!actor)throw Error('로그인이 필요합니다.');if(!target)throw Error('담당 업무를 찾을 수 없습니다.');
+  const reopening=done(target)||Boolean(p.release.production);
+  const tasks=p.tasks.map(t=>t.id!==taskId?t:{...t,status:reopening?'완료 후 수정':'완료',progress:100,completedOn:reopening?t.completedOn:C.today()});
+  const taskReleases=reopening?{}:{...p.workflow.taskReleases};
   const updated=tasks.find(t=>t.id===taskId),taskStates={...(p.workflow.taskStates||Object.fromEntries((original.overrides?.tasks||[]).map(t=>[t.id,{status:t.status,progress:t.progress,completedOn:t.completedOn}]))),[taskId]:{status:updated.status,progress:updated.progress,completedOn:updated.completedOn}};
-  return write(original,{tasks,workflow:{...p.workflow,taskStates,...(done(target)?{release:{},suppressSourceRelease:true}:{})}},target.role+' '+(done(target)?'수정 처리':'완료 처리'),C,actor);
+  return write(original,{tasks,workflow:{...p.workflow,taskStates,taskReleases,...(reopening?{release:{},suppressSourceRelease:true}:{})}},target.role+' '+(reopening?'수정 처리':'완료 처리'),C,actor);
  }
- function release(original,stage,url,C,Board,actor){
-  const p=read(original,C,Board);if(!p.tasks.some(t=>t.assignees.includes(actor)))throw Error('본인 참여 과업만 반영할 수 있습니다.');
-  if(!p.readyToRelease)throw Error('요청된 디자인·퍼블 담당 업무가 모두 완료된 후 반영할 수 있습니다.');
+ function release(original,stage,url,C,Board,actor,taskId){
+  const p=read(original,C,Board);if(!actor)throw Error('로그인이 필요합니다.');const task=taskId?p.tasks.find(t=>t.id===taskId):null;
+  if(taskId&&!task)throw Error('담당 업무를 찾을 수 없습니다.');
+  if(task?!done(task):!p.readyToRelease)throw Error('담당 업무가 모두 완료된 후 반영할 수 있습니다.');
   if(!['development','production'].includes(stage)||!safeUrl(url))throw Error('올바른 반영 주소를 입력해 주세요.');
-  if(stage==='production'&&!p.release.development)throw Error('개발 반영 후 운영 반영해 주세요.');
-  const workflow={...p.workflow,release:{...p.workflow.release,[stage]:{url:safeUrl(url),by:actor,at:new Date().toISOString()}}};
-  return write(original,{workflow},(stage==='development'?'개발 반영':'운영 반영 완료')+' · '+safeUrl(url),C,actor);
+  const current=p.release;if(stage==='production'&&!current.development)throw Error('개발 반영 후 운영 반영해 주세요.');
+  const entry={url:safeUrl(url),by:actor,at:new Date().toISOString()},workflow={...p.workflow,taskReleases:{},release:{...Object.fromEntries(Object.entries(current).filter(([,r])=>typeof r.by==='string'&&Number.isFinite(Date.parse(r.at)))),[stage]:entry}};
+  return write(original,{workflow},(task?task.role+' ':'')+(stage==='development'?'개발 반영':'운영 반영 완료')+' · '+safeUrl(url),C,actor);
  }
  function save(original,input,C,Board,actor,members){
   const title=String(input.title||'').trim();if(!title)throw Error('요청명을 입력해 주세요.');
@@ -55,11 +57,11 @@
    if(names.some(n=>!previous?.assignees.includes(n)))starts[id]=C.today();
    const status=input.statuses?.[role]||previous?.status||'진행중';
    if(!C.STATUSES.includes(status))throw Error('진행상태를 확인해 주세요.');
-   if(previous&&status!==previous.status)own(previous,actor);
-   if(!previous&&status!=='진행중'&&!names.includes(actor))throw Error('본인 담당 업무만 변경할 수 있습니다.');
+   if(!actor)throw Error('로그인이 필요합니다.');
+
    return {...previous,id,role,assignees:names,status,progress:done({status})?100:previous?.progress||0,completedOn:done({status})?(previous?.completedOn||C.today()):previous?.completedOn,due:input.requestedDue,notes:String(input.notes?.[role]||''),started:starts[id]||previous?.started||''};
   });
-  // Reassignment never grants permission to change another person's existing progress.
+  // UI·UX task status can be changed by any logged-in teammate.
   const workflow={...p.workflow,localTasks:true,roles:requested,etc:selected.includes('기타'),platforms:input.platforms,services:input.services||[],background:String(input.background||''),requirements:String(input.requirements||''),folder:String(input.folder||''),handoff:String(input.handoff||''),starts,links:input.links||[],attachments:input.attachments||p.workflow.attachments||[]};
   // Explicit assignment edits are local; progress-only actions continue reading fresh customer assignments.
   delete workflow.taskStates;
@@ -80,10 +82,11 @@
   if(w===undefined)return;
   if(!w||typeof w!=='object'||Array.isArray(w))throw Error('UI·UX 저장 자료를 확인해 주세요.');
   for(const key of ['roles','platforms','services','links','comments','attachments'])if(w[key]!==undefined&&!Array.isArray(w[key]))throw Error('UI·UX 목록 형식이 올바르지 않습니다.');
-  for(const key of ['starts','release','taskStates'])if(w[key]!==undefined&&(!w[key]||typeof w[key]!=='object'||Array.isArray(w[key])))throw Error('UI·UX 상태 형식이 올바르지 않습니다.');
+  for(const key of ['starts','release','taskStates','taskReleases'])if(w[key]!==undefined&&(!w[key]||typeof w[key]!=='object'||Array.isArray(w[key])))throw Error('UI·UX 상태 형식이 올바르지 않습니다.');
   if(Object.values(w.starts||{}).some(v=>!date(v))||Object.values(w.taskStates||{}).some(t=>!t||!['접수','진행중','완료','완료 후 수정','운영반영완료','보류','예정','대기','검토중','반려'].includes(t.status)))throw Error('작업 시작일 또는 상태가 올바르지 않습니다.');
   if(w.roles?.some(r=>!roles.includes(r))||w.links?.some(l=>typeof l.name!=='string'||!safeUrl(l.url))||w.comments?.some(c=>typeof c.id!=='string'||typeof c.author!=='string'||typeof c.content!=='string'||!c.content.trim()||!Number.isFinite(Date.parse(c.at))))throw Error('UI·UX 과업 자료가 올바르지 않습니다.');
-  for(const stage of ['development','production'])if(w.release?.[stage]&&(!safeUrl(w.release[stage].url)||typeof w.release[stage].by!=='string'||!Number.isFinite(Date.parse(w.release[stage].at))))throw Error('반영 이력이 올바르지 않습니다.');
+  const releases=[w.release||{},...Object.values(w.taskReleases||{})];if(releases.some(r=>!r||typeof r!=='object'||Array.isArray(r)))throw Error('반영 이력이 올바르지 않습니다.');
+  for(const release of releases)for(const stage of ['development','production'])if(release?.[stage]&&(!safeUrl(release[stage].url)||typeof release[stage].by!=='string'||!Number.isFinite(Date.parse(release[stage].at))))throw Error('반영 이력이 올바르지 않습니다.');
  }
  const api={roles,date,done,safeUrl,read,write,toggle,release,save,comment,match,period,validate};
  if(typeof module!=='undefined')module.exports=api;else root.BoardUIUXModel=api;

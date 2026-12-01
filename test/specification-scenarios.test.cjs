@@ -24,8 +24,7 @@ for(const status of states)for(const roles of roleGroups)for(const path of paths
   assert.ok(detail.indexOf('class="ux-comments"')<detail.indexOf('class="ux-timeline"'));assert.doesNotMatch(detail,/<aside/);
   assert.ok(detail.includes('요청배경')&&detail.includes('요청사항')&&detail.includes('산출물 결과 폴더')&&detail.includes('작성기 연동 링크 (전달용)'));
   const sourceTask=Work.M.read(original,C,B).tasks[0];
-  if(sourceTask.assignees.includes('김무현'))assert.doesNotThrow(()=>Work.M.toggle(original,sourceTask.id,C,B,'김무현'));
-  else assert.throws(()=>Work.M.toggle(original,sourceTask.id,C,B,'김무현'),/본인/);
+  assert.doesNotThrow(()=>Work.M.toggle(original,sourceTask.id,C,B,'김무현'));
   if(status==='운영반영완료'){
    assert.equal(Docs.rows(c).length,0);assert.throws(()=>Docs.M.save(original,{path,links:[]},C,B,'김무현'),/제외/);
    assert.doesNotMatch(Docs.render(c),/고용24 검색 결과 만족도/);
@@ -53,9 +52,9 @@ test('고객의 개발반영 주소와 운영배포완료 표기를 원문 변�
  const original=fixture('완료',['퍼블'],'raw-deploy');original.raw.개발반영='https://example.com/dev';assert.equal(Docs.M.records([original],C,B)[0].development,'https://example.com/dev');
  original.raw.진행상태='운영배포완료';assert.equal(Docs.rows(context(original)).length,0);
 });
-test('부분 완료는 회색으로 표시하고 디자인·퍼블이 끝나야 반영 입력을 제공한다',()=>{
+test('부분 완료 카드에서도 과업 공통 반영 입력을 제공한다',()=>{
  let p=fixture('진행중',['기획','디자인','퍼블'],'partial');p=Work.M.toggle(p,'source-task:디자인',C,B,'홍소영');
- assert.equal(Work.M.read(p,C,B).status,'진행중');assert.equal(Work.M.read(p,C,B).readyToRelease,false);assert.doesNotMatch(Work.render(context(p)),/data-action="uiuxRelease"/);assert.match(Work.render(context(p)),/ux-card ux-completed/);
+ assert.equal(Work.M.read(p,C,B).status,'진행중');assert.equal(Work.M.read(p,C,B).readyToRelease,true);assert.match(Work.render(context(p)),/data-action="uiuxRelease"/);assert.match(Work.render(context(p)),/ux-card ux-completed/);
  p=Work.M.toggle(p,'source-task:퍼블',C,B,'김무현');assert.equal(Work.M.read(p,C,B).readyToRelease,true);assert.equal(Work.M.read(p,C,B).tasks.find(t=>t.role==='기획').status,'진행중');
  p=Work.M.release(p,'development','https://example.com/dev',C,B,'김무현');C.validateState({...C.emptyState(),projects:[p]});assert.match(Work.render(context(p)),/href="https:\/\/example.com\/dev"/);
 });
@@ -88,4 +87,13 @@ test('파일 산출물은 메뉴 미선택 상태에서도 등록하고 잘못�
 test('UIUX 첫 화면의 담당자 이름은 프로필 아이콘을 렌더하지 않는다',()=>{
  const c=context(fixture('진행중',['디자인','퍼블'],'text-only'));c.D.avatar=()=>{throw Error('첫 화면에서 아바타 호출 금지');};
  const html=Work.render(c);assert.match(html,/홍소영/);assert.match(html,/김무현/);assert.doesNotMatch(html,/<img|test-avatar|character-avatar/);
+});
+
+test('개발반영과 운영반영을 카드당 하나씩 표시하고 운영 완료 카드는 회색 표시한다',()=>{
+ let p=fixture('완료',['기획','디자인','퍼블'],'shared-single');p=Work.M.release(p,'development','https://example.com/shared',C,B,'홍소영','source-task:디자인');
+ const c=context(p);c.uiuxUi=Object.fromEntries(['dashboard','기획','디자인','퍼블'].map(role=>[role,{status:'all'}]));
+ let cards=[...Work.render(c).matchAll(/<article class="ux-card [\s\S]*?<\/article>/g)].map(m=>m[0]);assert.equal(cards.length,4);
+ for(const card of cards){assert.equal((card.match(/개발 반영/g)||[]).length,1);assert.equal((card.match(/data-stage="development"/g)||[]).length,0);assert.equal((card.match(/data-stage="production"/g)||[]).length,1);}
+ p=Work.M.release(p,'production','https://example.com/live',C,B,'김무현','source-task:퍼블');c.state.projects=[p];c.relatedRows=()=>[p];cards=[...Work.render(c).matchAll(/<article class="ux-card [\s\S]*?<\/article>/g)].map(m=>m[0]);assert.equal(cards.length,4);
+ for(const card of cards){assert.match(card,/ux-released/);assert.equal((card.match(/개발 반영/g)||[]).length,1);assert.equal((card.match(/운영 반영/g)||[]).length,1);assert.doesNotMatch(card,/data-action="uiuxRelease"/);}
 });

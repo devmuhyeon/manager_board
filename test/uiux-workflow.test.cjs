@@ -4,7 +4,7 @@ const members=C.MEMBERS;
 const source=()=>C.normalize({id:'spec',프로젝트명:'인증키 상세화면 디자인 및 퍼블 요청',요청자:'김재민',요청팀:'고용24대민포털',요청일:'2026-11-16',완료요청일:'2026-11-20',진행상태:'진행중',담당자_디자인:'홍소영',담당자_퍼블:'김무현',작업내용_디자인:'작업시작일자: 2026-11-16\n디자인 전달',작업내용_퍼블:'퍼블 작업중'});
 test('원본은 불변이며 담당자별 완료·수정과 실제 완료일을 저장한다',()=>{
  const original=source(),before=JSON.stringify(original.raw);
- assert.throws(()=>M.toggle(original,'source-task:디자인',C,B,'김무현'),/본인/);
+ assert.doesNotThrow(()=>M.toggle(original,'source-task:디자인',C,B,'김무현'));
  let p=M.toggle(original,'source-task:디자인',C,B,'홍소영');
  assert.equal(M.read(p,C,B).tasks.find(t=>t.role==='디자인').completedOn,C.today());
  assert.equal(M.read(p,C,B).tasks.find(t=>t.role==='퍼블').status,'진행중');
@@ -29,8 +29,8 @@ test('자체 등록과 역할 추가, 배정 시 시작일, 디자인 단독 완
  p=M.release(p,'development','Z:\\산출물\\작업',C,B,'홍소영');assert.equal(M.read(p,C,B).status,'개발반영');
  assert.equal(p.source,'manual');C.validateState({...C.emptyState(),projects:[p]});
 });
-test('편집으로 다른 작업자의 상태를 변경할 수 없고 댓글은 본인만 수정한다',()=>{
- const original=source();assert.throws(()=>M.save(original,{...input(),roles:['디자인','퍼블'],statuses:{디자인:'완료'},assignees:{디자인:['홍소영'],퍼블:['김무현']}},C,B,'김무현',members),/본인/);
+test('다른 작업자의 상태도 편집하며 댓글은 본인만 수정한다',()=>{
+ const original=source();assert.doesNotThrow(()=>M.save(original,{...input(),roles:['디자인','퍼블'],statuses:{디자인:'완료'},assignees:{디자인:['홍소영'],퍼블:['김무현']}},C,B,'김무현',members));
  let p=M.comment(original,{content:'디자인 확인했습니다.'},C,B,'홍소영');const id=M.read(p,C,B).workflow.comments[0].id;
  assert.throws(()=>M.comment(p,{commentId:id,remove:true},C,B,'김무현'),/본인/);
  p=M.comment(p,{commentId:id,content:'수정 확인'},C,B,'홍소영');assert.equal(M.read(p,C,B).workflow.comments[0].content,'수정 확인');
@@ -54,4 +54,18 @@ test('완료 후 수정의 공백을 보존해 다른 업무 완료 저장도 �
  C.validateState({...C.emptyState(),projects:[updated]});
  assert.deepEqual(M.period('week','2026-11-23'),{from:'2026-11-23',to:'2026-11-29'});
  assert.deepEqual(M.period('month','2026-11-23'),{from:'2026-11-01',to:'2026-11-30'});
+});
+
+test('완료된 카드에서 누구나 공통 반영을 등록하고 다른 담당 업무의 상태를 보존한다',()=>{
+ let p=source(),raw=JSON.stringify(p.raw);p=M.toggle(p,'source-task:디자인',C,B,'정윤정');
+ p=M.release(p,'development','https://example.com/design',C,B,'임정규','source-task:디자인');
+ assert.throws(()=>M.release(p,'development','https://example.com/pub',C,B,'임정규','source-task:퍼블'),/완료/);
+ p=M.release(p,'production','https://example.com/design-live',C,B,'김무현','source-task:디자인');let view=M.read(p,C,B);assert.equal(view.status,'운영반영완료');assert.equal(view.tasks.find(t=>t.role==='퍼블').status,'진행중');assert.equal(view.tasks.find(t=>t.role==='퍼블').release.production.url,'https://example.com/design-live');assert.equal(view.tasks.find(t=>t.role==='디자인').release.production.by,'김무현');
+ const loaded=C.validateState(JSON.parse(JSON.stringify({...C.emptyState(),projects:[p]}))).projects[0];p=M.toggle(loaded,'source-task:디자인',C,B,'임정규');view=M.read(p,C,B);assert.equal(view.tasks.find(t=>t.role==='디자인').release.production,undefined);assert.equal(JSON.stringify(p.raw),raw);
+});
+
+test('기획·디자인·퍼블은 과업 하나의 반영 주소를 공유한다',()=>{
+ let p=source();p=M.toggle(p,'source-task:디자인',C,B,'임정규');p=M.toggle(p,'source-task:퍼블',C,B,'정윤정');p=M.release(p,'development','https://example.com/shared-dev',C,B,'정윤정','source-task:디자인');
+ let view=M.read(p,C,B);assert.equal(view.tasks[0].release.development.url,view.tasks[1].release.development.url);
+ p=M.release(p,'production','https://example.com/shared-live',C,B,'홍소영','source-task:퍼블');view=M.read(p,C,B);assert.equal(view.tasks[0].release.production.url,view.tasks[1].release.production.url);assert.equal(view.release.production.by,'홍소영');assert.deepEqual(view.workflow.taskReleases,{});C.validateState({...C.emptyState(),projects:[p]});
 });

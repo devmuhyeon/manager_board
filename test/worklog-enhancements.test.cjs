@@ -44,3 +44,12 @@ test('파트별 KPI는 고객 원본의 담당자·상태·요청일만 집계�
  const rows=C.importRows(state(),[{id:'1',과업명:'KPI',담당자_기획:'정윤정',상태_기획:'완료',담당자_디자인:'홍소영',상태_디자인:'진행중',완료요청일:'2026-11-01'}]).state.projects;
  const result=Kpi.metrics(rows,Board,C,'2026-11-20');assert.equal(result[0].completed,1);assert.equal(result[0].rate,100);assert.equal(result[1].overdue,1);assert.equal(result[2].total,0);
 });
+
+test('카드별 이월·추가금액 없음은 적용 월 이후 계산과 현황에서 제외한다',()=>{
+ const service=Cards.create({uid:()=> 'options-card',isAdmin:P.isOverallAdmin});let s=service.saveCard(state(),'김무현',{name:'설정 카드',month:'2026-10',limit:'1000',extra:'200',carry:'on'}).state;
+ s=service.saveEntry(s,'김무현',{cardId:'options-card',date:'2026-10-10',purpose:'검증',amount:'100'});s=service.saveExtra(s,'김무현',{cardId:'options-card',month:'2026-11',extra:'300'});
+ s=service.saveCard(s,'김무현',{id:'options-card',name:'설정 카드',month:'2026-11',limit:'1000',optionsPresent:'1',noCarry:'on',noExtra:'on'}).state;
+ assert.equal(Cards.monthly(s.cardExpenses,'options-card','2026-10').balance,1100);const now=Cards.monthly(s.cardExpenses,'options-card','2026-11');assert.equal(now.balance,1000);assert.equal(now.extraEnabled,false);assert.equal(now.carry,0);assert.equal(s.cardExpenses.cards[0].extra['2026-11'],300);
+ const html=Cards.render({state:s,actor:'김무현',cardId:'options-card',month:'2026-11',service,esc:String,button:(a,t)=>'<button>'+t+'</button>'});assert.doesNotMatch(html,/월 추가 금액|전월 이월금액|추가금액 설정/);assert.throws(()=>service.saveExtra(s,'김무현',{cardId:'options-card',month:'2026-11',extra:'1'}),/추가금액 없음/);
+ s=service.saveCard(s,'김무현',{id:'options-card',name:'설정 카드',month:'2026-12',limit:'1000',optionsPresent:'1',extra:'50'}).state;assert.equal(Cards.monthly(s.cardExpenses,'options-card','2026-12').extraEnabled,true);assert.equal(Cards.monthly(s.cardExpenses,'options-card','2026-11').balance,1000);C.validateState(JSON.parse(JSON.stringify(s)));
+});

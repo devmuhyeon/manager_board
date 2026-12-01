@@ -775,16 +775,12 @@ test('관리자가 휴가 유형 순서를 바꾸면 카드와 등록창도 같�
 test('상단 위젯은 페이지 모달을 열지 않고 별도 창 실행기에 연결한다',async()=>{const h=harness();h.api.seed(fixture());h.api.session('김무현');let request;h.context.window.location=new URL('http://127.0.0.1:49271/source/html/index.html');h.context.window.fetch=async(url,options)=>{request={url,options};return {ok:true};};const button={dataset:{action:'widgets'}};await h.api.act(button);assert.equal(request.options.method,'POST');assert.ok(request.url.endsWith('/__worklog/widget'));assert.equal(h.element('#editor').open,false);assert.equal(button.disabled,false);});
 
 
-test('KPI 20개는 업무 데이터를 기본 표시하고 샘플 전환은 저장 상태를 바꾸지 않는다',async()=>{const h=harness(),s=fixture();h.api.seed(s);h.api.session('김무현');const before=JSON.stringify(h.api.read().state);await h.api.act({dataset:{action:'page',page:'kpi'}});assert.equal((h.element('#app').innerHTML.match(/data-kpi-id=/g)||[]).length,20);assert.doesNotMatch(h.element('#app').innerHTML,/최근 30일 예시/);await h.api.act({dataset:{action:'kpiMode',mode:'sample'}});assert.match(h.element('#app').innerHTML,/최근 30일 예시/);await h.api.act({dataset:{action:'kpiMode',mode:'live'}});assert.match(h.element('#app').innerHTML,/집계 대기/);assert.doesNotMatch(h.element('#app').innerHTML,/최근 30일 예시/);assert.equal(JSON.stringify(h.api.read().state),before);});
-
-test('장난감 네 메뉴는 동작하고 투표·게임 상태는 메뉴를 옮겨도 보존된다',async()=>{
+test('장난감 세 메뉴와 투표·돌림판 상태를 보존한다',async()=>{
  const h=harness();h.api.seed(fixture());h.api.session('김무현');
- await h.api.act({dataset:{action:'page',page:'toyWordChain'}});
+ await h.api.act({dataset:{action:'page',page:'toyVote'}});
  let html=h.element('#app').innerHTML;
  const nav=html.slice(html.indexOf('id="nav-toys"'));
- assert.deepEqual([...nav.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]),['toyWordChain','toyVote','toyWheel','toyMeal']);
- h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'그림'}});
- assert.equal(h.api.read().state.toys.word.entries[0].word,'그림');
+ assert.deepEqual([...nav.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]),['toyVote','toyWheel','toyMeal']);
  await h.api.act({dataset:{action:'page',page:'toyVote'}});
  h.submit({dataset:{toyForm:'pollCreate'},fields:{title:'점심 메뉴',options:'한식\n일식'}});
  const poll=h.api.read().state.toys.polls[0];
@@ -795,34 +791,21 @@ test('장난감 네 메뉴는 동작하고 투표·게임 상태는 메뉴를 �
  h.submit({dataset:{toyForm:'wheelSpin'},fields:{options:'한식\n일식'}});
  assert.equal(h.api.read().state.toys.wheel.history.length,1);
  assert.match(h.element('#app').innerHTML,/is-spinning/);
- await h.api.act({dataset:{action:'page',page:'toyWordChain'}});
- assert.match(h.element('#app').innerHTML,/그림/);
+ await h.api.act({dataset:{action:'page',page:'toyVote'}});
+ assert.match(h.element('#app').innerHTML,/점심 메뉴/);
  assert.doesNotThrow(()=>C.validateState(h.api.read().state));
 });
 
 test('좌측 메뉴 이동 시 스크롤과 선택 버튼의 포커스를 유지한다',async()=>{
  const h=harness();h.api.seed(fixture());h.api.session('김무현');h.api.render();
  h.element('.sidebar').scrollTop=196;h.element('.sidebar .nav').scrollTop=280;
- const button=h.element('.nav [data-page="toyWordChain"]');let focused;
+ const button=h.element('.nav [data-page="toyVote"]');let focused;
  button.focus=opts=>{focused=opts;};
- await h.api.act({dataset:{action:'page',page:'toyWordChain'}});
+ await h.api.act({dataset:{action:'page',page:'toyVote'}});
  assert.equal(h.element('.sidebar').scrollTop,196);assert.equal(h.element('.sidebar .nav').scrollTop,280);
  assert.deepEqual(JSON.parse(JSON.stringify(focused)),{preventScroll:true});
- assert.match(h.element('#app').innerHTML,/data-page="toyWordChain"[^>]*aria-current="page"/);
+ assert.match(h.element('#app').innerHTML,/data-page="toyVote"[^>]*aria-current="page"/);
 });
-
-test('끝말잇기는 참가자 설정 없이 내 캐릭터·이름으로 이어가고 프로필 변경을 반영한다',async()=>{
- const h=harness(),state=fixture();state.members.find(m=>m.name==='김무현').avatar='bbiyak';h.api.seed(state);h.api.session('김무현','toyWordChain');h.api.render();
- let html=h.element('#app').innerHTML;assert.match(html,/워크로그/);assert.doesNotMatch(html,/data-toy-form="wordStart"|name="players"/);
- h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'그림',author:'정윤정',previous:'워크로그'}});
- assert.equal(h.api.read().state.toys.word.entries[0].author,'김무현');assert.match(h.element('#app').innerHTML,/toy-community-history/);
- h.api.session('정윤정','toyWordChain');h.api.render();h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'임금'}});
- assert.deepEqual(h.api.read().state.toys.word.entries.map(e=>e.author),['김무현','정윤정']);
- html=h.element('#app').innerHTML;assert.match(html,/그림/);assert.match(html,/임금/);assert.match(html,/character-avatar/);
- await h.api.act({dataset:{action:'page',page:'toyMeal'}});assert.match(h.element('#app').innerHTML,/303곳/);assert.match(h.element('#app').innerHTML,/오늘의 식사추천/);
- h.submit({dataset:{toyForm:'mealSearch'},fields:{query:'없는음식점xyz'}});assert.match(h.element('#app').innerHTML,/검색 결과가 없습니다/);
-});
-
 
 test('식사추천은 버튼을 누를 때만 다시 뽑고 검색과 페이지 전환은 결과를 유지한다',async()=>{
  const h=harness();h.api.seed(fixture());h.api.session('김무현','toyMeal');h.api.render();
@@ -837,19 +820,6 @@ test('식사추천은 버튼을 누를 때만 다시 뽑고 검색과 페이지 
  assert.equal(JSON.stringify(h.api.read().state),before);
 });
 
-test('끝말잇기는 kill 기록과 총점 계산을 유지하면서 화면에서는 kill을 숨긴다',async()=>{
- const h=harness();h.api.seed(fixture());h.api.session('김무현','toyWordChain');h.api.render();
- assert.match(h.element('#app').innerHTML,/data-toy-action="wordForfeit" disabled/);
- h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'그림'}});const word=h.api.read().state.toys.word.entries[0];
- h.api.session('정윤정','toyWordChain');h.api.render();
- h.context.confirm=()=>false;await h.api.act({dataset:{action:'toy',toyAction:'wordForfeit',previous:word.id}});
- assert.equal(h.api.read().state.toys.word.entries.length,1);
- h.context.confirm=()=>true;await h.api.act({dataset:{action:'toy',toyAction:'wordForfeit',previous:word.id}});
- assert.equal(h.api.read().state.toys.word.rounds[0].by,'정윤정');assert.equal(h.api.read().state.toys.word.rounds[0].killer,'김무현');
- const html=h.element('#app').innerHTML;assert.match(html,/인원별 점수/);assert.match(html,/정윤정<\/strong> 포기/);assert.doesNotMatch(html,/kill/i);assert.match(html,/총점/);
- assert.match(html,/지금 이어갈 단어<\/small><strong>워크로그/);assert.doesNotThrow(()=>C.validateState(h.api.read().state));
-});
-
 test('연차 현황과 설정 팝업은 자동 계산 기본값과 수동·자동 전환을 표시한다',async()=>{
  const h=harness(),state=fixture();state.members.find(m=>m.name==='김무현').hireDate='2020-01-01';state.leaveAllowances={'2026':{'김무현':15}};
  h.api.seed(state);h.api.session('김무현','leaves');h.api.render();assert.match(h.element('#app').innerHTML,/입사일·근속연수 기준 자동 계산/);
@@ -859,14 +829,14 @@ test('연차 현황과 설정 팝업은 자동 계산 기본값과 수동·자�
  assert.match(h.element('#app').innerHTML,/입사일·근속연수 기준 자동 계산/);assert.equal(h.api.read().state.leaveAllowances['2026'].김무현,22);assert.doesNotThrow(()=>C.validateState(h.api.read().state));
 });
 
-test('끝말잇기 오답도 감점 상태를 보관하고 참여 인원·성공·오답·총점을 갱신한다',async()=>{
- const h=harness();h.api.seed(fixture());h.api.session('김무현','toyWordChain');h.api.render();
- h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'그림'}});
- h.api.session('정윤정','toyWordChain');h.api.render();h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'임금'}});
- assert.equal(h.api.read().state.toys.word.entries[1].points,1);
- h.submit({dataset:{toyForm:'wordAdd'},fields:{word:'사과'}});
- assert.equal(h.api.read().state.toys.word.entries.length,2);assert.equal(h.api.read().state.toys.word.mistakes[0].points,-2);
- assert.match(h.element('#toyError').textContent,/오답 −2점/);
- const html=h.element('#app').innerHTML;assert.match(html,/현재 판 참여 · 2명/);assert.match(html,/성공<\/th><th scope="col">오답/);assert.doesNotMatch(html,/kill/i);
- assert.doesNotThrow(()=>C.validateState(h.api.read().state));
+
+test('끝말잇기와 KPI 메뉴·실행을 제거하고 기존 저장 자료는 보존한다',async()=>{const h=harness();h.api.seed(fixture());h.api.session('김무현');h.api.render();assert.doesNotMatch(h.element('#app').innerHTML,/끝말잇기|KPI 대시보드|data-page="kpi"|data-page="toyWordChain"/);const before=JSON.stringify(h.api.read().state);for(const page of ['kpi','toyWordChain'])await assert.rejects(h.api.act({dataset:{action:'page',page}}),/제거/);await assert.rejects(h.api.act({dataset:{action:'toy',toyAction:'wordForfeit'}}),/제거/);assert.equal(JSON.stringify(h.api.read().state),before);});
+
+test('UIUX에서 다른 작업자의 카드를 완료하고 개별 반영 팝업으로 저장한다',async()=>{
+ const h=harness(),raw={id:'anyone-card',과업명:'카드 공통 권한',담당자_디자인:'홍소영',담당자_퍼블:'임정규',진행상태:'진행중'};h.api.seed(C.importRows(fixture(),[raw]).state);h.api.session('김무현','work');h.api.render();
+ const id=h.api.read().state.projects[0].id;await h.api.act({dataset:{action:'uiuxToggle',id,taskId:'source-task:디자인'}});
+ const M=require('../source/html/work/uiux/model.js');assert.equal(M.read(h.api.read().state.projects[0],C,h.context.BoardTaskBoard).tasks.find(t=>t.role==='디자인').status,'완료');
+ await h.api.act({dataset:{action:'uiuxRelease',id,taskId:'source-task:디자인',stage:'development'}});assert.match(h.element('#editor').innerHTML,/data-task-id="source-task:디자인"/);
+ h.submit({dataset:{uiuxForm:'release',id,taskId:'source-task:디자인',stage:'development'},fields:{url:'https://example.com/design'}});
+ const p=h.api.read().state.projects[0],view=M.read(p,C,h.context.BoardTaskBoard);assert.equal(view.tasks.find(t=>t.role==='퍼블').status,'진행중');assert.equal(view.tasks.find(t=>t.role==='디자인').release.development.by,'김무현');assert.deepEqual(p.raw,raw);C.validateState(JSON.parse(JSON.stringify(h.api.read().state)));
 });
