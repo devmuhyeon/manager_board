@@ -122,7 +122,7 @@
   const addCard=canBudget?button('expenseAddCard','＋ 카드 종류 추가'):'';
   const addEntry=button('expenseAddEntry','＋ 카드 사용내역 추가','primary',card&&!sampleOnly?'data-id="'+esc(card.id)+'"':'disabled title="카드 종류를 먼저 등록해 주세요."');
   if(!card)return '<section class="card card-expenses"><div class="expense-toolbar"><p>카드 종류를 등록하면 사용내역을 추가할 수 있습니다.</p><div class="actions">'+addCard+addEntry+'</div></div></section>';
-  const current=today().slice(0,7),m=monthly(data,card.id,month),live=monthly(data,card.id,current);
+  const m=monthly(data,card.id,month);
   const cards=data.cards.map(item=>'<option value="'+esc(item.id)+'"'+(item.id===card.id?' selected':'')+'>'+esc(item.name)+'</option>').join('');
   const extra=canBudget&&!sampleOnly?(m.extraEnabled?button('expenseExtra','추가금액 설정','','data-id="'+esc(card.id)+'"'):'')+button('expenseEditCard','카드 설정','','data-id="'+esc(card.id)+'"'):'';
   const year=Number(month.slice(0,4));
@@ -137,7 +137,7 @@
   }).join('');
   return '<section class="card card-expenses"><div class="expense-toolbar"><div class="expense-period"><select id="expenseCard" aria-label="조회 카드">'+cards+'</select><select id="expenseYear" aria-label="조회 연도">'+yearOptions+'</select><select id="expenseMonth" aria-label="조회 월">'+monthOptions+'</select>'+extra+'</div><div class="actions">'+addCard+addEntry+'</div></div>'
    +(sampleOnly?'<p class="expense-sample-note muted">샘플 내역 · 실제 카드 등록 후 추가 가능</p>':'')
-   +'<div class="expense-metrics">'+metric('월 기본 금액',m.limit)+(m.extraEnabled?metric('월 추가 금액',m.extra):'')+(m.mode==='carry'?metric('전월 이월금액',m.carry):'')+metric('월 총사용금액',m.used)+metric('월 잔여금액',m.balance)+metric('실시간 잔여금액 · '+esc(current.slice(5))+'월',live.balance)+'</div>'
+   +'<div class="expense-metrics">'+metric('월 기본 금액',m.limit)+(m.extraEnabled?metric('월 추가 금액',m.extra):'')+(m.mode==='carry'?metric('전월 이월금액',m.carry):'')+metric('월 총사용금액',m.used)+metric('월 잔여금액',m.balance)+'</div>'
    +(m.excluded?'<p class="expense-excluded-total">합계 제외 금액 '+won(m.excluded)+'</p>':'')
    +'<div class="table-wrap" tabindex="0" aria-label="법인카드 사용 내역"><table><caption class="sr-only">'+esc(card.name+' '+month+' 사용 내역')+'</caption><thead><tr>'+tableHeader.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="empty">이 달에 등록된 사용 내역이 없습니다.</td></tr>')+'</tbody></table></div></section>';
  }
