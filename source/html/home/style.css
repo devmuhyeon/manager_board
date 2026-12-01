@@ -1,0 +1,6 @@
+html[data-workplace-theme][data-style] .briefing-posts .home-board-row{display:grid;grid-template-columns:auto minmax(0,1fr) 80px 88px;align-items:center;gap:16px;padding:12px 0;min-width:0;overflow:hidden}
+html[data-workplace-theme][data-style] .home-board-row .origin-label{white-space:nowrap}
+html[data-workplace-theme][data-style] .home-board-row h3{min-width:0;margin:0;padding:0;border:0;font-size:14px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-workplace-theme][data-style] .home-board-row .home-board-author{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+html[data-workplace-theme][data-style] .home-board-row .home-board-date{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
+@media(max-width:600px){html[data-workplace-theme][data-style] .briefing-posts .home-board-row{grid-template-columns:auto minmax(0,1fr) 48px 72px;gap:8px}html[data-workplace-theme][data-style] .home-board-row .home-board-date{font-size:11px}}
