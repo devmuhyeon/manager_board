@@ -534,7 +534,7 @@ test('게시판 공통 공지에는 작성자 아바타가 표시되고 공지 �
  const nextReply=h.api.read().state.teamPosts[0].comments[2];
  h.submit({id:'postReplyForm-'+nextReply.id,fields:{id:post.id,parentId:nextReply.id,content:'한 단계 더 답글'}});
  assert.match(h.element('#app').innerHTML,/김무현<span class="sr-only">에게 답글<\/span><\/span>한 단계 더 답글/);
- await h.api.act({dataset:{action:'editPost',id:post.id}});assert.match(h.element('#editor').innerHTML,/공지 설정/);
+ await h.api.act({dataset:{action:'editPost',id:post.id}});assert.match(h.element('#editor').innerHTML,/name="type"/);
  h.submit({id:'postForm',fields:{id:post.id,team:post.team,title:post.title,content:post.content,type:'전체공지',pinned:'on'}});
  assert.equal(h.api.read().state.teamPosts[0].comments[0].content,'확인했습니다.');
  assert.equal(C.validateState(JSON.parse(JSON.stringify(h.api.read().state))).teamPosts[0].comments[1].parentId,comment.id);
@@ -775,49 +775,23 @@ test('관리자가 휴가 유형 순서를 바꾸면 카드와 등록창도 같�
 test('상단 위젯은 페이지 모달을 열지 않고 별도 창 실행기에 연결한다',async()=>{const h=harness();h.api.seed(fixture());h.api.session('김무현');let request;h.context.window.location=new URL('http://127.0.0.1:49271/source/html/index.html');h.context.window.fetch=async(url,options)=>{request={url,options};return {ok:true};};const button={dataset:{action:'widgets'}};await h.api.act(button);assert.equal(request.options.method,'POST');assert.ok(request.url.endsWith('/__worklog/widget'));assert.equal(h.element('#editor').open,false);assert.equal(button.disabled,false);});
 
 
-test('장난감 세 메뉴와 투표·돌림판 상태를 보존한다',async()=>{
- const h=harness();h.api.seed(fixture());h.api.session('김무현');
- await h.api.act({dataset:{action:'page',page:'toyVote'}});
- let html=h.element('#app').innerHTML;
- const nav=html.slice(html.indexOf('id="nav-toys"'));
- assert.deepEqual([...nav.matchAll(/data-page="([^"]+)"/g)].map(m=>m[1]),['toyVote','toyWheel','toyMeal']);
- await h.api.act({dataset:{action:'page',page:'toyVote'}});
- h.submit({dataset:{toyForm:'pollCreate'},fields:{title:'점심 메뉴',options:'한식\n일식'}});
- const poll=h.api.read().state.toys.polls[0];
- await h.api.act({dataset:{action:'toy',toyAction:'pollVote',id:poll.id,index:'1'}});
- assert.equal(h.api.read().state.toys.polls[0].ballots.김무현,1);
- assert.match(h.element('#app').innerHTML,/1표 · 100%/);
- await h.api.act({dataset:{action:'page',page:'toyWheel'}});
- h.submit({dataset:{toyForm:'wheelSpin'},fields:{options:'한식\n일식'}});
- assert.equal(h.api.read().state.toys.wheel.history.length,1);
- assert.match(h.element('#app').innerHTML,/is-spinning/);
- await h.api.act({dataset:{action:'page',page:'toyVote'}});
- assert.match(h.element('#app').innerHTML,/점심 메뉴/);
- assert.doesNotThrow(()=>C.validateState(h.api.read().state));
+test('장난감 메뉴와 화면 이동이 제거되었다',async()=>{
+ const h=harness();h.api.seed(fixture());h.api.session('김무현');h.api.render();
+ assert.doesNotMatch(h.element('#app').innerHTML,/id="nav-toys"|data-page="toy(?:Vote|Wheel|Meal)"/);
+ for(const page of ['toyVote','toyWheel','toyMeal']){
+  await assert.rejects(h.api.act({dataset:{action:'page',page}}),/제거된 메뉴/);
+ }
 });
 
 test('좌측 메뉴 이동 시 스크롤과 선택 버튼의 포커스를 유지한다',async()=>{
  const h=harness();h.api.seed(fixture());h.api.session('김무현');h.api.render();
  h.element('.sidebar').scrollTop=196;h.element('.sidebar .nav').scrollTop=280;
- const button=h.element('.nav [data-page="toyVote"]');let focused;
+ const button=h.element('.nav [data-page="board"]');let focused;
  button.focus=opts=>{focused=opts;};
- await h.api.act({dataset:{action:'page',page:'toyVote'}});
+ await h.api.act({dataset:{action:'page',page:'board'}});
  assert.equal(h.element('.sidebar').scrollTop,196);assert.equal(h.element('.sidebar .nav').scrollTop,280);
  assert.deepEqual(JSON.parse(JSON.stringify(focused)),{preventScroll:true});
- assert.match(h.element('#app').innerHTML,/data-page="toyVote"[^>]*aria-current="page"/);
-});
-
-test('식사추천은 버튼을 누를 때만 다시 뽑고 검색과 페이지 전환은 결과를 유지한다',async()=>{
- const h=harness();h.api.seed(fixture());h.api.session('김무현','toyMeal');h.api.render();
- assert.match(h.element('#app').innerHTML,/식사 추천받기/);
- await h.api.act({dataset:{action:'toy',toyAction:'mealRecommend'}});
- let html=h.element('#app').innerHTML;const name=html.match(/<h2>([^<]+)<\/h2>/)[1];
- assert.match(html,/다시 추천/);const before=JSON.stringify(h.api.read().state);
- await h.api.act({dataset:{action:'page',page:'toyVote'}});await h.api.act({dataset:{action:'page',page:'toyMeal'}});
- assert.ok(h.element('#app').innerHTML.includes('<h2>'+name+'</h2>'));
- await h.api.act({dataset:{action:'toy',toyAction:'mealRecommend'}});
- html=h.element('#app').innerHTML;assert.ok(!html.includes('<h2>'+name+'</h2>'));
- assert.equal(JSON.stringify(h.api.read().state),before);
+ assert.match(h.element('#app').innerHTML,/data-page="board"[^>]*aria-current="page"/);
 });
 
 test('연차 현황과 설정 팝업은 자동 계산 기본값과 수동·자동 전환을 표시한다',async()=>{

@@ -84,10 +84,11 @@
     const category=p.category==='common'||B.typeOf(p)==='전체공지'||p.team==='common'?'common':p.team;
     return '<div class="modal-head"><h2>게시글 '+(p.id?'수정':'작성')+'</h2>'+button('close','닫기')+'</div><form id="postForm"><div class="modal-body board-post-editor">'+
       '<input type="hidden" name="id" value="'+esc(p.id)+'"><label class="field">구분<select name="category">'+[['common','공통'],...P.orderedTeams(state).filter(t=>B.canRead(state,user.name,t)).map(t=>[t,N.teamLabel(t)])].map(([key,label])=>'<option value="'+key+'" '+(category===key?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
+      '<label class="field">글 유형<select name="type">'+B.TYPES.map(type=>'<option'+(B.typeOf(p)===type?' selected':'')+'>'+esc(type)+'</option>').join('')+'</select></label>'+
       '<label class="field">제목<input name="title" maxlength="150" required value="'+esc(p.title)+'"></label><label class="field">내용<textarea name="content" maxlength="20000" rows="8" required>'+esc(p.content)+'</textarea></label>'+
       '<label class="field">첨부파일<input name="attachments" type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.avif,.mp4,.webm,.ogv,.zip,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx"></label><output class="attachment-selection" aria-live="polite"></output>'+Attachments.render(p.attachments,esc)+
       (p.attachments?.length?'<label class="remember-check"><input type="checkbox" name="clearAttachments"> 기존 첨부파일 모두 제거</label>':'')+
-      '<p class="muted">파일당 20MB, 최대 10개 · 이미지, 동영상, ZIP, 문서</p><div id="postError" class="error" role="alert"></div></div><div class="modal-foot board-post-footer"><label class="remember-check"><input type="checkbox" name="pinned" aria-label="공지 설정" role="switch" '+(p.pinned||B.typeOf(p)==='팀별공지'?'checked':'')+'> 공지</label><div class="actions">'+
+      '<p class="muted">파일당 20MB, 최대 10개 · 이미지, 동영상, ZIP, 문서</p><div id="postError" class="error" role="alert"></div></div><div class="modal-foot board-post-footer"><label class="remember-check"><input type="checkbox" name="pinned" '+(p.pinned?'checked':'')+'> 상단 고정</label><div class="actions">'+
       (p.id?button('deletePost','삭제','danger','data-id="'+esc(p.id)+'"'):'')+button('close','취소')+'<button class="primary">'+(p.id?'저장':'등록')+'</button></div></div></form>';
   }
 

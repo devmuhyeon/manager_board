@@ -462,7 +462,7 @@
       $('.people-tabs button.active')?.focus();
       return;
     }
-    if(a==='page'){if(['kpi','toyWordChain'].includes(el.dataset.page))throw Error('제거된 메뉴입니다.');navFocus={page:el.dataset.page};toyUi.spin=false;linkedProject='';selectedProject='';if($('#editor').open)$('#editor').close();if(el.dataset.page==='people'&&!W.canPersonnel(state,user.name))throw new Error('인원관리 권한이 없습니다.');page=el.dataset.page;view=page==='work'?'board':'category';if(page==='work')filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'due',from:'',to:''};if(page==='work'&&uiuxUi.period)Object.assign(filters,UIUX.M.period(uiuxUi.period,C.today()));scope='all';filters.customer='';filters.requester='';if(page==='report'){filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'requestedDue',from:'',to:''};}render();if(page==='stats'||page==='publishingDocs'||Object.hasOwn(reportViews,page))await refreshWorkflowSource();}
+    if(a==='page'){if(['kpi','toyWordChain'].includes(el.dataset.page)||Object.hasOwn(BoardFeaturePages.toys.items,el.dataset.page))throw Error('제거된 메뉴입니다.');navFocus={page:el.dataset.page};toyUi.spin=false;linkedProject='';selectedProject='';if($('#editor').open)$('#editor').close();if(el.dataset.page==='people'&&!W.canPersonnel(state,user.name))throw new Error('인원관리 권한이 없습니다.');page=el.dataset.page;view=page==='work'?'board':'category';if(page==='work')filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'due',from:'',to:''};if(page==='work'&&uiuxUi.period)Object.assign(filters,UIUX.M.period(uiuxUi.period,C.today()));scope='all';filters.customer='';filters.requester='';if(page==='report'){filters={search:'',status:'',teamFilter:'',customer:'',requester:'',dateField:'requestedDue',from:'',to:''};}render();if(page==='stats'||page==='publishingDocs'||Object.hasOwn(reportViews,page))await refreshWorkflowSource();}
     else if(a==='resetStats'){statsQuery={};render();}
     else if(a==='scheduleWeek'){
       scheduleWeekOffset=el.dataset.step==='current'?0:scheduleWeekOffset+(el.dataset.step==='previous'?-1:1);
@@ -975,8 +975,13 @@
       e.preventDefault();const form=e.target,actor=user.name;
       try{
         const data=Object.fromEntries(new FormData(form));
-        if(data.category){data.team=data.category==='common'?member(actor).team:data.category;data.type=data.pinned?(data.category==='common'?'전체공지':'팀별공지'):'일반글';}
         const old=state.teamPosts?.find(post=>post.id===data.id),existing=data.clearAttachments?[]:old?.attachments||[];
+        if(data.category){
+          data.team=data.category==='common'?(old?.team||member(actor).team):data.category;
+          data.type??=data.pinned?(data.category==='common'?'전체공지':'팀별공지'):'일반글';
+          if(data.type==='전체공지')data.category='common';
+          if(data.type==='팀별공지')data.category=data.team;
+        }
         const finish=attachments=>{if(user?.name!==actor)throw Error('다시 로그인하세요.');state=B.save(state,actor,{...data,attachments});boardPostId=data.id||state.teamPosts.at(-1).id;if(data.category)boardTeam=data.category==='common'?'common':data.team;changed();$('#editor').close();render();toast('게시글을 저장했습니다. 내용 저장으로 공용 반영하세요.');};
         const files=form.querySelector?.('input[type="file"]')?.files;
         if(files?.length){const submit=form.querySelector('[type="submit"],button.primary');if(submit)submit.disabled=true;BoardAttachments.readFiles(files,existing).then(finish).catch(err=>{if($('#postError'))$('#postError').textContent=err.message;if(submit)submit.disabled=false;});}else finish(existing);
